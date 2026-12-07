@@ -2,3 +2,4 @@
 plugins/xyquant/skills/ipo-return-calculator/SKILL.md -text whitespace=cr-at-eol
 plugins/xyquant/skills/ipo-return-calculator/scripts/calculate.py -text whitespace=cr-at-eol
 plugins/xyquant/skills/cross-asset-market-review/agents/openai.yaml -text whitespace=cr-at-eol
+plugins/xyquant/skills/single-asset-lppls/** -text whitespace=cr-at-eol

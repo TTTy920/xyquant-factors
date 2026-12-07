@@ -1,0 +1,4 @@
+interface:
+  display_name: "单资产 LPPLS 泡沫复盘"
+  short_description: "提供至少 250 个交易日的收盘价，查看涨跌加速时段和历史信号。"
+  default_prompt: "用 $single-asset-lppls 做泡沫复盘，告诉我需要提供什么数据。"

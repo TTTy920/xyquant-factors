@@ -30,6 +30,7 @@ OAuth 连接通过客户端原生入口授权和管理；个人空间用于账�
 - “用我的因子文件做2025年3月的周频RankIC测试，股票池为全A。”
 - “把 ROE_TTM 和 EP_TTM 等权合成，查看指定日期的综合分数。”
 - “用市场复盘做一期最新跨资产复盘，生成中文网页报告。”
+- “用单资产 LPPLS 泡沫复盘分析这份日收盘价，生成历史信号和中文网页报告。”
 
 因子数据通过远程 MCP 查询和导出。通用因子下载沿用当前 MCP 授权：`get_export(include_download=true)` 返回仅适用于该文件、五分钟内有效的下载凭据，本地脚本保存并校验文件，无需再次网页登录。下载成功后，客户端会给出经过校验的文件路径。也可以登录[个人空间的因子下载](https://47.103.215.251/factors/preview/#factor-download)，在「最近导出」下载同一份文件；网页会话独立管理。
 
@@ -47,6 +48,8 @@ A 类网下打新测算使用 [ipo-return-calculator](plugins/xyquant/skills/ipo
 
 跨资产市场复盘使用 [cross-asset-market-review](plugins/xyquant/skills/cross-asset-market-review/SKILL.md)：直接获取公开行情与新闻，在本地生成单文件 HTML，覆盖宽基、行业、股债金、美股观察股、相关性和波动分位。HTML 入口需要 Python 3.10+；PDF 入口沿用原包的 ReportLab 与 Windows 微软雅黑字体配置。
 
+单资产 LPPLS 泡沫复盘使用 [single-asset-lppls](plugins/xyquant/skills/single-asset-lppls/SKILL.md)：读取用户提供的 CSV 或 Excel 日收盘价，至少需要 250 个有效交易日，在本地计算正负向泡沫置信度、信号区间和事后收益，交付离线 HTML、两张 PNG 与两份 CSV。原包包含多进程计算、本地拟合缓存和 256 行合成示例数据，不调用 MCP 取数。环境检查要求 64 位 Python 3.10.20 及 `scripts/requirements.txt` 中的固定依赖版本；万得全A宽基周报口径另需用户提供对应底稿。详见技能内的[首次使用说明](plugins/xyquant/skills/single-asset-lppls/首次使用.md)。
+
 ## 基础数据与本地目录
 
 四个业务 Skill 将缓存、用户输入和结果放在项目的 `xyquant-data/` 内。基础数据严格读取 `xyquant-data/inputs/datasets/<数据集>/` 下的文件及对应 `manifest.json`：`adjusted-prices`、`trading-calendar`、`listed-history`、`attribution-market`、`barra-exposures`、`industry-classification`。具体计算按需要读取其中的数据集。
@@ -55,7 +58,7 @@ RankIC 基础数据通过 `query_rankic_data` 下载；归因基础数据通过 
 
 通用因子下载保存在 `downloads/factors/`；四个业务 Skill 使用自己的 `xyquant-data/mcp-cache/` 缓存。客户端应按对应 Skill 的接收命令保存下载任务。
 
-当前插件加载 `xyquant-login`、`factor-download`、`portfolio-attribution`、`factor-rankic`、`stock-holding-diagnosis`、`factor-synthesis`、`futures-member-position-analysis`、`ipo-return-calculator` 和 `cross-asset-market-review`。
+当前插件加载 `xyquant-login`、`factor-download`、`portfolio-attribution`、`factor-rankic`、`stock-holding-diagnosis`、`factor-synthesis`、`futures-member-position-analysis`、`ipo-return-calculator`、`cross-asset-market-review` 和 `single-asset-lppls`。
 
 通用因子保留目录、预览和导出四个工具，`get_export` 增加可选的文件下载凭据；策略与团队介绍统一使用 `query_strategy_research`，市场信号继续使用 `query_market_signals`。科技策略知识及策略个股因子值接口开发阶段暂不开放。
 
