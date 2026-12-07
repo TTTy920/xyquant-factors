@@ -1,0 +1,4 @@
+interface:
+  display_name: "市场复盘"
+  short_description: "汇总股债金走势、风格轮动与市场要闻，生成带图表的中文复盘报告"
+  default_prompt: "用 $cross-asset-market-review 做一期最新市场复盘，生成中文版网页报告。"
