@@ -8,7 +8,7 @@ import sys
 import time
 
 sys.dont_write_bytecode = True
-from transfer import check, data_path, PARTS, file_lock
+from queried_data import Reader, NeedData, data_path, file_lock, prepare
 
 ACTIONS = ('crowding', 'heatmap', 'member_pair', 'signals', 'compare', 'basis_history', 'board', 'pairs', 'attribution')
 
@@ -23,11 +23,10 @@ def main():
     try:
         params = json.loads(args.params)
         if not isinstance(params, dict):raise ValueError('参数须为JSON对象')
-        parent = data_path(args.project, PARTS, create=True)
         runtime = data_path(args.project, ('results', 'futures'), create=True)
-        with file_lock(parent/'.xyquant-install.lock', deadline=time.time()+30):
-            data = check(args.project)
-            if data['status'] != 'ready':raise ValueError('请先通过 query_futures_data 下载本次授权数据')
+        reader = Reader(args.project, 'query_futures_data')
+        with file_lock(reader.lock, deadline=time.time()+30):
+            data = prepare(reader, args.action, params)
             env = dict(os.environ, FUTURES_PUBLISHED_ROOT=data['data_root'], XYQUANT_FUTURES_RUNTIME=str(runtime),
                        PYTHONDONTWRITEBYTECODE='1', PYTHONUTF8='1')
             process = subprocess.run([sys.executable, '-B', str(Path(__file__).parent/'_service/engine.py'), args.action],
@@ -38,6 +37,9 @@ def main():
             result = json.loads(process.stdout)
         print(json.dumps(result, ensure_ascii=False))
         return 0 if result.get('ok') else 2
+    except NeedData as error:
+        print(json.dumps(error.payload, ensure_ascii=False))
+        return 3
     except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:
         print(json.dumps({'ok': False, 'error': str(error)}, ensure_ascii=False))
         return 2

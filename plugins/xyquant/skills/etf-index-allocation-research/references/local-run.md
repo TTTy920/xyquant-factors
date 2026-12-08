@@ -1,27 +1,32 @@
 # 取数与本地运行
 
-本 Skill 依据客户版 v2.5 的分析与报告规则实现。MCP 只读取、转换数据格式和打包；指标计算、比较、贡献分解和绘图由随附 Python 脚本在用户电脑完成。Python 3.10+，依赖见本 Skill 的 `requirements.txt`。
+本 Skill 依据客户版 v2.5 的分析与报告规则实现。MCP 只按条件读取并返回数据；指标计算、比较、贡献分解和绘图由随附 Python 脚本在用户电脑完成。Python 3.10+，依赖见本 Skill 的 `requirements.txt`。
 
-## 两种取数方式
+## 按需直接取数
 
-执行本 Skill 的分析与绘图时，显式使用 `dataset="bundle"` 下载完整基础数据，再运行本地脚本。不要用直接查询的分页数据代替本 Skill 的数据包；分析方法及报告模板见本 Skill 正文。
+沿用当前宿主的 XYQuant MCP 授权。每次新的分析任务先调用 `query_index_allocation_data(dataset="catalog")`，将完整响应交给：
 
-普通 MCP 查询可直接选择 `indices`（指数搜索与覆盖）、`constituents`（指定指数的原始成分权重）、`industry`（月度股票行业分类）、`etf_mapping`（ETF与指数关系）。服务器筛选后返回数据行，不创建下载任务。明确要求下载时也可申请 `bundle`，服务端按参数选择方式，不识别调用来源。
+```text
+python <插件目录>/shared/inline_data.py begin --project <当前项目绝对路径> --tool query_index_allocation_data --catalog <目录响应JSON文件>
+```
 
-直接查询每页默认50行、最多200行；带原筛选条件、`data_version` 与 `next_offset` 翻页。有日期的数据集默认最新实际数据日，可用 `date` 或 `start/end`（区间最多366日）指定范围；缺期不回退。行业汇总、集中度、跨期比较、贡献分解和图表仍由本 Skill 计算。
+也可省略 `--catalog`，通过 stdin 传入完整响应。目录查询不生成下载任务。未连接时按[登录技能](../../xyquant-login/SKILL.md)使用宿主授权入口。
 
-## 授权数据
+随后运行下文的本地动作。取数与计算按以下循环进行，直到返回 `ok=true`：
 
-沿用 XYQuant 的 `research:read` 授权。未连接时按[登录技能](../../xyquant-login/SKILL.md)使用当前宿主的授权入口。原始数据保持在服务器；客户不需要服务器账号或行情接口账号。
+1. 若动作返回 `status="needs_data"`，按它给出的 `tool` 和 **完整 `arguments`** 调用 MCP。不要改筛选条件或略过分页。
+2. 将工具完整原始 JSON 响应原样保存到返回的 `response_file`。使用宿主提供的响应转存能力，不手工重写数值、不只保存展示摘要。
+3. 运行：
 
-1. 调用 `query_index_allocation_data(dataset="catalog")` 获取当前 `data_version`。
-2. 运行 `python <本Skill目录>/scripts/data.py status --project <项目绝对路径> --data-version <版本>`。返回 `ready` 可复用；缺失、损坏、过期或版本变化时下载。
-3. 调用 `query_index_allocation_data(dataset="bundle", request_id=<UUID>, data_version=<版本>)`，随后仅传 `job_id` 用同一工具轮询到 `ready`。同一次网络重试沿用请求编号；过期或版本变化后重新查目录并换新编号。
-4. 将完整 ready JSON 通过可信、不回显的 stdin 交给 `python <本Skill目录>/scripts/data.py save --project <项目绝对路径> --job <任务ID>`。凭据不写入聊天、命令行参数、日志或文件。需要回环交接时用 `receive`，见[宿主交接方式](../../stock-holding-diagnosis/references/host-transfer.md)。以下载器实际返回 `ready` 为准。
+   ```text
+   python <插件目录>/shared/inline_data.py ingest --project <当前项目绝对路径> --tool query_index_allocation_data --request <request_file> --response <response_file>
+   ```
 
-数据共用 `xyquant-data/inputs/index-allocation/current/`，更新时替换该目录，不按任务复制基础数据。下载临时 ZIP 完成后删除。服务器同一版本共用固定一小时的数据包，访问不续期，到期清理；更新源文件后新版本立即可查。
+4. 重新执行相同动作及参数。脚本会继续提出下一页或下一张必要表的查询，资料齐全后才开始计算与绘图。`needs_data` 的退出码为3，表示等待取数；实际失败为2。若返回的是目录请求，先执行本节的 `begin`。
 
-包内 `members.parquet` 保留原指数成分数据；`industry.parquet` 是股票行业 Excel 的四列原数据格式转换；`mapping.json` 提供 ETF/指数名称代码对应，不包含原 ETF 工作簿其他业务字段。行业标签作为文本保存，源表的数值占位 0 保留为文本 `0`，本地分析列为未分类；行业分析使用 `sw1`，不将成分表自带的 `industry` 字段当成申万一级。
+每页最多200行；历史区间由脚本拆成不超过366日、互不重叠的查询。一轮固定 `data_version`，逐页核对筛选条件、列、总行数和翻页链。版本变化或授权失败时停止，重新查询目录后继续；不得拼接不同版本或用不完整数据计算。
+
+工具只返回数据，不生成 ZIP、下载任务或下载链接。必要的查询行保存在项目 `xyquant-data/inputs/index-allocation/queries/`，供本地计算复用；完整响应接收后删除交接文件。缓存一小时内可复用，新任务仍需核验目录，版本变化时替换受管理的缓存。先读取指数/ETF目录与实际快照日期，再查询本次指数和月份的成分、以及对应股票的行业分类；不会拉取全部指数成分历史。同一版本的目录和已查月份可复用。行业占位0按原规则列为未分类，行业分析只使用 `sw1`。
 
 ## 执行动作
 

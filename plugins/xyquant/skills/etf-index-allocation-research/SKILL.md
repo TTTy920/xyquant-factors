@@ -5,7 +5,7 @@ description: 面向机构买方，分析有 ETF 跟踪的指数月末申万一�
 
 # 买方 ETF 跟踪指数行业配置分析
 
-以指数月末成分权重衡量申万一级行业暴露。通过 `query_index_allocation_data` MCP 下载数据，再用本 Skill 的 `scripts/analyze.py` 在用户电脑计算与绘图。首次使用先读[取数与本地运行](references/local-run.md)；下文名称是本地动作。
+以指数月末成分权重衡量申万一级行业暴露。通过 `query_index_allocation_data` MCP 按需直接查询数据，再用本 Skill 的 `scripts/analyze.py` 在用户电脑计算与绘图。首次使用先读[取数与本地运行](references/local-run.md)；下文名称是本地动作。
 
 ## 识别指数
 

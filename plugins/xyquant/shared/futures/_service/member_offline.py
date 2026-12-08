@@ -14,7 +14,7 @@ def symbol_code(value):
     return code
 def run(symbol,mode='crowding',date=None,windows=None,lookback=10,scope='dominant',contract=None,output_dir=None):
     symbol=symbol_code(symbol);out=Path(output_dir);info=store.json_file('members/'+symbol+'/meta.json')
-    result={'ok':True,'symbol':symbol,'requested_date':date,'data_source':'服务器已发布数据包','snapshot':store.manifest()['snapshot'],'warnings':[]}
+    result={'ok':True,'symbol':symbol,'requested_date':date,'data_source':'服务器已发布数据','snapshot':store.manifest()['snapshot'],'warnings':[]}
     if mode=='crowding':
         windows=windows or [60,120,250]
         if len(windows)>8 or any(not isinstance(w,int) or not 3<=w<=750 for w in windows):raise PublicError('分位窗口范围3至750交易日，至多8个')

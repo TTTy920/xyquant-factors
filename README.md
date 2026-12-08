@@ -42,9 +42,9 @@ RankIC测试使用 `factor-rankic`：因子可以来自用户文件或 MCP 授�
 
 多因子合成使用 `factor-synthesis`：用户指定2–10个因子，按因子方向计算同日共同样本的分位分数，支持等权、手动权重、历史RankIC均值或RankICIR权重。在本地交付 `scores.csv`、`report.md` 和 `metadata.json`。历史权重需要可比且覆盖足够历史期数的RankIC结果。
 
-期货研究提供四个本地计算 Skill：`futures-member-diagnosis`（拥挤度、会员热力图及会员比较）、`futures-strategy-comparison`（股指/商品/国债策略表现、信号及收益贡献）、`equity-basis-analysis`（股指基差与历史分位）、`equity-relative-value`（跨期及跨品种配对）。四个 Skill 通过 `query_futures_data` 下载同一份已发布研究数据，在用户电脑运行原计算代码。共享代码与[取数说明](plugins/xyquant/shared/futures/references/mcp-data.md)位于 `plugins/xyquant/shared/futures/`，需要 Python 3.10+ 及该目录的 `requirements.txt`。
+期货研究提供四个本地计算 Skill：`futures-member-diagnosis`（拥挤度、会员热力图及会员比较）、`futures-strategy-comparison`（股指/商品/国债策略表现、信号及收益贡献）、`equity-basis-analysis`（股指基差与历史分位）、`equity-relative-value`（跨期及跨品种配对）。四个 Skill 通过 `query_futures_data` 按需直接查询已发布研究数据，在用户电脑运行原计算代码。共享代码与[取数说明](plugins/xyquant/shared/futures/references/mcp-data.md)位于 `plugins/xyquant/shared/futures/`，需要 Python 3.10+ 及该目录的 `requirements.txt`。
 
-指数行业配置使用 [etf-index-allocation-research](plugins/xyquant/skills/etf-index-allocation-research/SKILL.md)：通过 `query_index_allocation_data` 下载指数成分权重、历史申万分类和 ETF 映射，在本地计算行业分布、集中度、跨期/跨指数差异、成分贡献并生成图表。
+指数行业配置使用 [etf-index-allocation-research](plugins/xyquant/skills/etf-index-allocation-research/SKILL.md)：通过 `query_index_allocation_data` 按需直接查询指数成分权重、历史申万分类和 ETF 映射，在本地计算行业分布、集中度、跨期/跨指数差异、成分贡献并生成图表。
 
 A 类网下打新测算使用 [ipo-return-calculator](plugins/xyquant/skills/ipo-return-calculator/SKILL.md)：通过 `query_ipo_data` 获取 IPO 发行工作簿，在本地按账户规模、年份和板块测算打新收益，支持月度、年度与个股明细。用户也可直接提供本地 Excel。
 
@@ -58,7 +58,7 @@ A 类网下打新测算使用 [ipo-return-calculator](plugins/xyquant/skills/ipo
 
 RankIC 基础数据通过 `query_rankic_data` 下载；归因基础数据通过 `query_stock_data` 分成市场、暴露、日历、行业四包，持仓包独立提供。公共下载器校验后直接放入项目基础数据目录，详细流程见[基础数据下载](plugins/xyquant/references/datasets.md)。服务器按需生成每包、共享固定一小时，到期清理；客户端下载临时文件在完成后清理。因子查询、导出和既有持仓取数继续使用现有 MCP。数据文件、用户输入和授权凭据不进入插件包。
 
-期货数据固定保存到 `xyquant-data/inputs/futures/current/`，四个 Skill 共用且不按任务复制；结果在 `xyquant-data/results/futures/`。服务器同批次下载包共享一小时，过期后台清理；发布新批次无需改 Skill。
+期货查询行缓存在 `xyquant-data/inputs/futures/queries/`，四个 Skill 共用；必要表转换为 `xyquant-data/inputs/futures/queried/` 中的一份输入，结果在 `xyquant-data/results/futures/`。指数行业配置仅查询所需指数和月份，缓存位于 `xyquant-data/inputs/index-allocation/queries/`。这些查询不生成服务器下载包。
 
 通用因子下载保存在 `downloads/factors/`；四个业务 Skill 使用自己的 `xyquant-data/mcp-cache/` 缓存。客户端应按对应 Skill 的接收命令保存下载任务。
 
@@ -79,6 +79,6 @@ python3 scripts/package.py
 
 安装包和 SHA-256 校验文件输出到 `dist/`。
 
-期货与指数行业配置工具同时支持直接查询和完整数据包。普通 MCP 取数选择具体数据集，服务器按参数返回分页数据；四个期货 Skill 与指数行业配置 Skill 显式使用 `dataset="bundle"` 下载基础数据，在本地执行计算。下载包沿用固定一小时共享缓存。
+期货与指数行业配置的 Skill 和直接 MCP 调用统一按条件查询数据行，使用版本固定的分页返回，不打包。Skill 接收完整所需数据后，在本地执行计算、归因对账和图表输出。
 
 基金季报观点研究使用 [fund-quarterly-viewpoint-analysis](plugins/xyquant/skills/fund-quarterly-viewpoint-analysis/SKILL.md)：`query_fund_quarterly_reports` 按基金、季度、基金类型或对应季度经理直接返回完整原文，不生成下载包。Skill 按原版执行观点提取、跨期与多产品比较，并在本地交付离线 HTML、Markdown 或 Excel/CSV；本地 SQLite 只接收所需数据，季度数量自动识别。

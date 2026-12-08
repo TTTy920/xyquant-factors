@@ -9,7 +9,8 @@ import time
 import uuid
 
 sys.dont_write_bytecode=True
-from data import check, data_path, PARTS, file_lock
+from queried_allocation import QueriedAllocation, Reader
+from inline_data import NeedData, data_path, file_lock
 from allocation import Allocation, AnalysisError
 
 ACTIONS=('status','search','snapshot','compare','compare_indices','history')
@@ -30,11 +31,10 @@ def main():
         signature=inspect.signature(method)
         try:signature.bind(None,**params)
         except TypeError as e:raise AnalysisError('参数不匹配：'+str(e)) from None
-        parent=data_path(args.project,PARTS,create=True)
-        with file_lock(parent/'.xyquant-install.lock',deadline=time.time()+30):
-            installed=check(args.project)
-            if installed['status']!='ready':raise AnalysisError('请先通过 query_index_allocation_data 下载当前授权数据')
-            engine=Allocation(installed['data_root'])
+        reader=Reader(args.project,'query_index_allocation_data')
+        with file_lock(reader.lock,deadline=time.time()+30):
+            reader.require_catalog()
+            engine=QueriedAllocation(reader)
             result=getattr(engine,args.action)(**params)
             folder=data_path(args.project,('results','index-allocation',uuid.uuid4().hex),create=True)
             result_path=folder/'分析结果.json'
@@ -45,9 +45,12 @@ def main():
                 os.environ['MPLCONFIGDIR']=str(cache)
                 from plots import render
                 images=render(args.action,result,folder)
-        output={'ok':True,'data_version':installed['data_version'],'result':result,'json_path':str(result_path),'images':images}
+        output={'ok':True,'data_version':reader.version,'result':result,'json_path':str(result_path),'images':images}
         print(json.dumps(output,ensure_ascii=True,allow_nan=False))
         return 0
+    except NeedData as error:
+        print(json.dumps(error.payload,ensure_ascii=False))
+        return 3
     except (AnalysisError,OSError,ValueError,KeyError,TypeError) as error:
         print(json.dumps({'ok':False,'error':str(error),'code':getattr(error,'code','local_data_error'),
                           'details':getattr(error,'details',None)},ensure_ascii=True))

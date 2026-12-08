@@ -2,35 +2,31 @@
 
 四个期货 Skill 共用 `query_futures_data` 和本目录上一级的计算代码。使用当前宿主的 XYQuant 授权，权限为 `research:read`；未连接时按 [登录技能](../../../skills/xyquant-login/SKILL.md) 使用宿主授权入口。用户不需要服务器账号、SSH 或行情接口账号。
 
-## 两种取数方式
+## 按需直接取数
 
-执行这四个 Skill 的分析时，按下文显式使用 `dataset="bundle"` 下载完整数据；计算按下文命令和口径在本地执行。不要用直接查询的分页结果替代 Skill 的基础数据包。
+沿用当前宿主的 XYQuant MCP 授权。每次新的分析任务先调用 `query_futures_data(dataset="catalog")`，将完整响应交给：
 
-用户仅通过 MCP 查询原始数据时，选择具体数据集，工具直接返回数据行，不生成下载任务。可用数据集为 `crowding`、`member_positions`、`member_status`、`indicator_gaps`、`market_board`、`spot_prices`、`basis_history`、`strategy_nav`、`strategy_signals`、`strategy_attribution`、`calendar`。先用 `catalog` 查看必需参数。明确要求下载时也可直接申请 `bundle`。服务端按参数选择方式，不判断调用是否来自 Skill。
+```text
+python <插件目录>/shared/inline_data.py begin --project <当前项目绝对路径> --tool query_futures_data --catalog <目录响应JSON文件>
+```
 
-直接查询默认最新实际数据日；可传 `date` 或 `start/end`（区间最多366日）。每页默认50行、最多200行，沿用原筛选条件、`data_version` 与 `next_offset` 翻页。源表里的净值、方向标签、贡献明细和快照指标按原值提供；分位、策略比较和套利配对仍由 Skill 本地计算。
+也可省略 `--catalog`，通过 stdin 传入完整响应。目录查询不生成下载任务。未连接时按[登录技能](../../../skills/xyquant-login/SKILL.md)使用宿主授权入口。
 
-## 取数
+随后运行下文的本地动作。取数与计算按以下循环进行，直到返回 `ok=true`：
 
-1. 每次新的分析任务调用 `query_futures_data(dataset="catalog")` 确认当前批次、数据截止日和数据版本。目录查询不生成下载包，不把发布日期称为行情日期。
-2. 用本次 `data_version` 检查本地数据：
-
-   ```text
-   python <插件目录>/shared/futures/transfer.py status --project <当前项目绝对路径> --data-version <本次版本>
-   ```
-
-   返回 `ready` 即可复用。缺失、版本变化、过期或损坏时再下载。一次分析的后续追问沿用已验证且未过期的同批数据；明确查询最新数据时重新查目录。
-3. 调用 `query_futures_data(dataset="bundle", data_version=<本次版本>, request_id=<UUID>)`，随后仅传 `job_id` 用同一工具轮询，直到实际返回 `ready`。网络重试沿用原请求编号；版本变化或到期后查询目录并换新编号。
-4. 将完整 ready JSON 通过可信、不回显的 stdin 交给：
+1. 若动作返回 `status="needs_data"`，按它给出的 `tool` 和 **完整 `arguments`** 调用 MCP。不要改筛选条件或略过分页。
+2. 将工具完整原始 JSON 响应原样保存到返回的 `response_file`。使用宿主提供的响应转存能力，不手工重写数值、不只保存展示摘要。
+3. 运行：
 
    ```text
-   python <插件目录>/shared/futures/transfer.py save --project <当前项目绝对路径> --job <任务ID>
+   python <插件目录>/shared/inline_data.py ingest --project <当前项目绝对路径> --tool query_futures_data --request <request_file> --response <response_file>
    ```
 
-   凭据不进入聊天、命令行参数、日志或文件。需要回环交接的宿主可用 `receive` 替代 `save`，沿用[现有交接方式](../../../skills/stock-holding-diagnosis/references/host-transfer.md)。必须等下载器返回 `ready`。
-5. 下载器校验包、文件、批次和有效期，保存到 `xyquant-data/inputs/futures/current/`。四个 Skill 直接读取这一份数据；更新替换受管理的数据目录，不为每个任务复制基础数据，临时 ZIP 下载完成后删除。
+4. 重新执行相同动作及参数。脚本会继续提出下一页或下一张必要表的查询，资料齐全后才开始计算与绘图。`needs_data` 的退出码为3，表示等待取数；实际失败为2。若返回的是目录请求，先执行本节的 `begin`。
 
-服务器按批次共享固定一小时的下载包，访问不续期，到期后台清理。新批次立即可查询；原始研究数据不因缓存清理而删除。包内保留原数据文件和目录结构，发布清单仅移除维护者的本机路径元数据。
+每页最多200行；历史区间由脚本拆成不超过366日、互不重叠的查询。一轮固定 `data_version`，逐页核对筛选条件、列、总行数和翻页链。版本变化或授权失败时停止，重新查询目录后继续；不得拼接不同版本或用不完整数据计算。
+
+工具只返回数据，不生成 ZIP、下载任务或下载链接。必要的查询行保存在项目 `xyquant-data/inputs/futures/queries/`，供本地计算复用；完整响应接收后删除交接文件。缓存一小时内可复用，新任务仍需核验目录，版本变化时替换受管理的缓存。四个期货 Skill 共用查询缓存。原脚本需要的输入表在 `xyquant-data/inputs/futures/queried/` 转换为一份本地读取格式，替换而不按任务累积。拥挤度查询该品种指标和日历，热力图查询该品种会员序列，合约分析查询快照及现货，策略比较查询相应策略表。收益归因按原规则取所选策略的完整净值和贡献历史，先逐日对账，再选研究区间。
 
 ## 本地运行
 
@@ -56,4 +52,4 @@ python <本Skill目录>/scripts/run.py <动作> --project <当前项目绝对路
 
 脚本返回 JSON。`ok=false` 时按实际错误处理，不编造结果；成功后按对应 Skill 的原有口径组织回答。`image_path` 是用户电脑上的绝对路径：展示该图片。`heatmap` 仍只展示热力图；`compare` 展示数值与净值图，其他解释和输出口径按各 Skill 正文。生成文件位于 `xyquant-data/results/futures/`，可直接交给用户；不写入插件安装目录。
 
-真实合约日期限于目录返回的 `board_dates`。会员净持仓的可用日期和窗口以实际文件为准；数据未覆盖时说明需要补充发布，不调用外部接口或用图片反推数值。一次计算固定一个批次。
+真实合约日期限于目录返回的 `board_dates`。会员净持仓的可用日期和窗口以实际查询结果为准；数据未覆盖时说明需要补充发布，不调用外部接口或用图片反推数值。一次计算固定一个批次。

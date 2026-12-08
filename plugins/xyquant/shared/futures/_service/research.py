@@ -44,7 +44,7 @@ def board(date=None,annualization='calendar365',vol_window=60,min_days=5):
         if source_ann!=annualization:
             x['raw_same_contract_percentile']=None;x['raw_percentile_samples']=0;x['raw_percentile_start']=None
         x.pop('funding_residual',None)
-    data.update(annualization=annualization,vol_window=vol_window,data_source='服务器已发布数据包',snapshot=store.manifest()['snapshot'],
+    data.update(annualization=annualization,vol_window=vol_window,data_source='服务器已发布数据',snapshot=store.manifest()['snapshot'],
         expiry_check_date=str(check_day.date()),expiry_warning_threshold_calendar_days=20,
         expiry_date_semantics='默认按查询当日北京时间检查到期日；明确查询历史快照时按该快照日期检查。价格、分红及年化基差始终沿用所选发布日。',
         percentile_note='历史原始基差分位是发布者预计算结果；切换未发布的年化口径时留空，客户端不会调用接口补数')
