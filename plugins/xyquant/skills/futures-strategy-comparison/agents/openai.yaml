@@ -1,0 +1,4 @@
+interface:
+  display_name: 期货策略表现比较
+  short_description: "比较三策略单利收益、超额、回撤与品种贡献，支持国债因子归因及区间权重交互"
+  default_prompt: 使用 $futures-strategy-comparison 按实际数据日期完成查询，并支持我继续修改条件。

@@ -1,0 +1,4 @@
+interface:
+  display_name: "股指基差分析"
+  short_description: "比较四股指真实合约基差、分红调整与期限结构，查询已发布历史分位"
+  default_prompt: "使用 $equity-basis-analysis 展示IC各期限基差，并与IM同到期月合约比较。"

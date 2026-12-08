@@ -1,0 +1,4 @@
+interface:
+  display_name: 股指期货套利配对观察
+  short_description: 列出股指真实合约估值，交互比较跨期与同到期月跨品种配对
+  default_prompt: 使用 $equity-relative-value 按实际数据日期完成查询，并支持我继续修改条件。
