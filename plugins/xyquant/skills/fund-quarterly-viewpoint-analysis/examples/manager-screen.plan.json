@@ -1,0 +1,17 @@
+{
+  "kind": "manager_screen",
+  "where": {
+    "op": "AND",
+    "conditions": [
+      {
+        "object": "股票",
+        "direction": "乐观"
+      },
+      {
+        "object": "可转债",
+        "direction": "乐观"
+      }
+    ]
+  },
+  "and_scope": "same_fund_same_period"
+}

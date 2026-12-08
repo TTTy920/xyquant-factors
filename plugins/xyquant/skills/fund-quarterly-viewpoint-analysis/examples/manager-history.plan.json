@@ -1,0 +1,11 @@
+{
+  "kind": "manager_history",
+  "manager": "经理甲",
+  "period_start": "2026Q2",
+  "period_end": "2026Q3",
+  "object": "股票",
+  "nature": [
+    "市场走势判断",
+    "投资价值判断"
+  ]
+}

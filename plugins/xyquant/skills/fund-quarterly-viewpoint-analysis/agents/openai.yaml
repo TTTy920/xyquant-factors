@@ -1,0 +1,6 @@
+interface:
+  display_name: "基金季报观点分析"
+  short_description: "按基金产品提取公开季报观点，保留逻辑、期限、条件和证据"
+  default_prompt: "使用 $fund-quarterly-viewpoint-analysis 按用户需求研究基金或季度经理观点，保留完整相关原文与关键证据；简单查询简报，复杂研究生成离线HTML并返回实际文件入口。"
+policy:
+  allow_implicit_invocation: true

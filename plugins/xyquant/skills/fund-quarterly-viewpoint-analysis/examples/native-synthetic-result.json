@@ -1,0 +1,164 @@
+{
+  "schema_version": "0.1",
+  "period": "2026-09-30",
+  "text_hash": "746dd346427ccf2b333157e4bd71610c80bab7e2fac04649b44ad0c4150b4b20",
+  "rule_version": "0.3.1",
+  "rule_hash": "e378e5932481913e6b94684b01dba8e690ad33965cc7775d9754e65e361a0356",
+  "taxonomy_version": "candidate-0.1",
+  "scope": {
+    "objects": [
+      "macro.overall",
+      "macro.growth",
+      "macro.demand",
+      "macro.consumption",
+      "macro.investment",
+      "macro.exports",
+      "macro.inflation",
+      "macro.monetary",
+      "macro.fiscal",
+      "macro.liquidity",
+      "macro.external",
+      "asset.stocks",
+      "asset.bonds",
+      "asset.convertibles",
+      "asset.commodities",
+      "asset.other",
+      "equity.tech",
+      "equity.consumer",
+      "equity.health",
+      "equity.finance",
+      "equity.cyclical",
+      "equity.manufacturing",
+      "equity.other"
+    ],
+    "complete": true,
+    "entire_text": true
+  },
+  "producer": {
+    "kind": "agent_native",
+    "actual_model_id": null,
+    "model_identity_status": "平台未暴露",
+    "run_id": "v011-independent-forward-20261207",
+    "review_status": "未复核"
+  },
+  "opinions": [
+    {
+      "dimension": "权益行业及板块",
+      "object_id": "equity.tech",
+      "standard_object": "科技",
+      "sub_objects": [
+        "AI应用"
+      ],
+      "original_object": "AI应用",
+      "scope_level": "细分",
+      "direction": "乐观",
+      "state": "明确观点",
+      "nature": "投资价值判断",
+      "horizon": "未明确",
+      "time_expression": "未来一年",
+      "conditional": false,
+      "trigger": null,
+      "logic": "AI应用订单持续兑现，支持未来一年的投资价值；仅针对该细分主题。",
+      "risks": [],
+      "relative_to": null,
+      "comparison_basis": null,
+      "absolute_direction": null,
+      "evidence": {
+        "quote": "我们看好AI应用未来一年的投资价值，原因是订单持续兑现。",
+        "start": 0,
+        "end": 28
+      },
+      "industries": [],
+      "themes": [
+        "AI应用"
+      ],
+      "styles": []
+    },
+    {
+      "dimension": "权益行业及板块",
+      "object_id": "equity.tech",
+      "standard_object": "科技",
+      "sub_objects": [],
+      "original_object": "科技板块",
+      "scope_level": "整体",
+      "direction": null,
+      "state": "仅提及",
+      "nature": "未明确性质",
+      "horizon": "未明确",
+      "time_expression": "",
+      "conditional": false,
+      "trigger": null,
+      "logic": "原文明示不作科技整体方向判断。",
+      "risks": [],
+      "relative_to": null,
+      "comparison_basis": null,
+      "absolute_direction": null,
+      "evidence": {
+        "quote": "但不对科技板块整体作方向判断。",
+        "start": 28,
+        "end": 43
+      },
+      "industries": [],
+      "themes": [],
+      "styles": []
+    },
+    {
+      "dimension": "大类资产",
+      "object_id": "asset.stocks",
+      "standard_object": "股票",
+      "sub_objects": [],
+      "original_object": "股票",
+      "scope_level": "整体",
+      "direction": null,
+      "state": "仅提及",
+      "nature": "投资操作与计划",
+      "horizon": "未明确",
+      "time_expression": "本季度",
+      "conditional": false,
+      "trigger": null,
+      "logic": "本季度股票增持属于已发生投资操作。",
+      "risks": [],
+      "relative_to": null,
+      "comparison_basis": null,
+      "absolute_direction": null,
+      "evidence": {
+        "quote": "本季度我们增持股票。",
+        "start": 43,
+        "end": 53
+      },
+      "industries": [],
+      "themes": [],
+      "styles": []
+    },
+    {
+      "dimension": "大类资产",
+      "object_id": "asset.stocks",
+      "standard_object": "股票",
+      "sub_objects": [],
+      "original_object": "股票",
+      "scope_level": "整体",
+      "direction": "乐观",
+      "state": "明确观点",
+      "nature": "投资价值判断",
+      "horizon": "未明确",
+      "time_expression": "",
+      "conditional": false,
+      "trigger": null,
+      "logic": "股票相对债券估值性价比更优，配置吸引力更高；保留盈利不及预期风险。",
+      "risks": [
+        "盈利不及预期"
+      ],
+      "relative_to": "债券",
+      "comparison_basis": "估值性价比更优",
+      "absolute_direction": null,
+      "evidence": {
+        "quote": "我们认为股票相较债券更具配置吸引力，依据是估值性价比更优；但需警惕盈利不及预期的风险。",
+        "start": 61,
+        "end": 104
+      },
+      "industries": [],
+      "themes": [],
+      "styles": []
+    }
+  ]
+}

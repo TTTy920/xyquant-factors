@@ -1,0 +1,32 @@
+{
+  "version": "candidate-0.1",
+  "notice": "V0.1候选词表，不是兴业正式分类标准。别名只用于查询和候选定位，不能判定观点。",
+  "objects": {
+    "macro.overall": {"dimension":"宏观经济","name":"整体经济","aliases":["宏观经济","经济整体"]},
+    "macro.growth": {"dimension":"宏观经济","name":"经济增长","aliases":["增长"]},
+    "macro.demand": {"dimension":"宏观经济","name":"内需","aliases":[]},
+    "macro.consumption": {"dimension":"宏观经济","name":"消费需求","aliases":["宏观消费"]},
+    "macro.investment": {"dimension":"宏观经济","name":"投资需求","aliases":["固定资产投资"]},
+    "macro.exports": {"dimension":"宏观经济","name":"出口","aliases":["外需"]},
+    "macro.inflation": {"dimension":"宏观经济","name":"通胀","aliases":["物价"]},
+    "macro.monetary": {"dimension":"宏观经济","name":"货币政策","aliases":[]},
+    "macro.fiscal": {"dimension":"宏观经济","name":"财政政策","aliases":[]},
+    "macro.liquidity": {"dimension":"宏观经济","name":"流动性","aliases":["资金面"]},
+    "macro.external": {"dimension":"宏观经济","name":"外部环境","aliases":["海外环境"]},
+    "asset.stocks": {"dimension":"大类资产","name":"股票","aliases":["权益","权益资产","股票市场"]},
+    "asset.bonds": {"dimension":"大类资产","name":"债券","aliases":["债市","债券市场"]},
+    "asset.convertibles": {"dimension":"大类资产","name":"可转债","aliases":["转债"]},
+    "asset.commodities": {"dimension":"大类资产","name":"商品","aliases":["大宗商品"]},
+    "asset.other": {"dimension":"大类资产","name":"其他资产","aliases":[]},
+    "equity.tech": {"dimension":"权益行业及板块","name":"科技","aliases":["科技板块"]},
+    "equity.consumer": {"dimension":"权益行业及板块","name":"消费板块","aliases":["消费行业"]},
+    "equity.health": {"dimension":"权益行业及板块","name":"医药","aliases":["医药板块"]},
+    "equity.finance": {"dimension":"权益行业及板块","name":"金融","aliases":["金融板块"]},
+    "equity.cyclical": {"dimension":"权益行业及板块","name":"周期","aliases":["周期板块"]},
+    "equity.manufacturing": {"dimension":"权益行业及板块","name":"制造","aliases":["制造业板块"]},
+    "equity.other": {"dimension":"权益行业及板块","name":"其他权益方向","aliases":[]}
+  },
+  "candidate_details": ["A股","港股","利率债","信用债","超长国债","AI应用","算力","机器人","创新药","出海","CXO","AI4S"],
+  "candidate_styles": ["红利","高股息","价值","成长","小盘","均衡"],
+  "ambiguous_queries": {"消费":["macro.consumption","equity.consumer"]}
+}

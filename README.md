@@ -62,7 +62,7 @@ RankIC 基础数据通过 `query_rankic_data` 下载；归因基础数据通过 
 
 通用因子下载保存在 `downloads/factors/`；四个业务 Skill 使用自己的 `xyquant-data/mcp-cache/` 缓存。客户端应按对应 Skill 的接收命令保存下载任务。
 
-当前插件加载 `xyquant-login`、`factor-download`、`portfolio-attribution`、`factor-rankic`、`stock-holding-diagnosis`、`factor-synthesis`、`futures-member-diagnosis`、`futures-strategy-comparison`、`equity-basis-analysis`、`equity-relative-value`、`ipo-return-calculator`、`cross-asset-market-review` 、`single-asset-lppls` 和 `etf-index-allocation-research`。
+当前插件加载 `xyquant-login`、`factor-download`、`portfolio-attribution`、`factor-rankic`、`stock-holding-diagnosis`、`factor-synthesis`、`futures-member-diagnosis`、`futures-strategy-comparison`、`equity-basis-analysis`、`equity-relative-value`、`ipo-return-calculator`、`cross-asset-market-review` 、`single-asset-lppls` 、`etf-index-allocation-research` 和 `fund-quarterly-viewpoint-analysis`。
 
 通用因子保留目录、预览和导出四个工具，`get_export` 增加可选的文件下载凭据；策略与团队介绍统一使用 `query_strategy_research`，市场信号继续使用 `query_market_signals`。科技策略知识及策略个股因子值接口开发阶段暂不开放。
 
@@ -80,3 +80,5 @@ python3 scripts/package.py
 安装包和 SHA-256 校验文件输出到 `dist/`。
 
 期货与指数行业配置工具同时支持直接查询和完整数据包。普通 MCP 取数选择具体数据集，服务器按参数返回分页数据；四个期货 Skill 与指数行业配置 Skill 显式使用 `dataset="bundle"` 下载基础数据，在本地执行计算。下载包沿用固定一小时共享缓存。
+
+基金季报观点研究使用 [fund-quarterly-viewpoint-analysis](plugins/xyquant/skills/fund-quarterly-viewpoint-analysis/SKILL.md)：`query_fund_quarterly_reports` 按基金、季度、基金类型或对应季度经理直接返回完整原文，不生成下载包。Skill 按原版执行观点提取、跨期与多产品比较，并在本地交付离线 HTML、Markdown 或 Excel/CSV；本地 SQLite 只接收所需数据，季度数量自动识别。

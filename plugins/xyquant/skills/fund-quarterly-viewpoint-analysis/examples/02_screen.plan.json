@@ -1,0 +1,17 @@
+{
+  "kind": "screen",
+  "where": {
+    "op": "AND",
+    "conditions": [
+      {
+        "object": "股票",
+        "direction": "乐观",
+        "qualification": "全部"
+      },
+      {
+        "object": "可转债",
+        "direction": "乐观"
+      }
+    ]
+  }
+}

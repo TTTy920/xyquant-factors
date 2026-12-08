@@ -1,0 +1,263 @@
+{
+  "schema_version": "0.3-topic",
+  "period": "2026-06-30",
+  "text_hash": "e12c2716ae93fcd87cdb9182059393b3eeb7105a488965b23a276f806aa77013",
+  "rule_version": "0.3.1",
+  "rule_hash": "e378e5932481913e6b94684b01dba8e690ad33965cc7775d9754e65e361a0356",
+  "taxonomy_version": "candidate-0.1",
+  "producer": {
+    "kind": "agent_native",
+    "actual_model_id": null,
+    "model_identity_status": "平台未暴露",
+    "run_id": "v03-synthetic-native-20261208",
+    "review_status": "未复核"
+  },
+  "scope": {
+    "objects": [
+      "macro.overall",
+      "macro.growth",
+      "macro.demand",
+      "macro.consumption",
+      "macro.investment",
+      "macro.exports",
+      "macro.inflation",
+      "macro.monetary",
+      "macro.fiscal",
+      "macro.liquidity",
+      "macro.external"
+    ],
+    "complete": true,
+    "entire_text": true
+  },
+  "opinions": [
+    {
+      "dimension": "宏观经济",
+      "object_id": "macro.demand",
+      "standard_object": "内需",
+      "sub_objects": [],
+      "original_object": "信贷需求",
+      "scope_level": "整体",
+      "direction": null,
+      "state": "仅提及",
+      "nature": "历史市场回顾",
+      "horizon": "未明确",
+      "time_expression": "",
+      "conditional": false,
+      "trigger": null,
+      "logic": "原文明示的过去时期信贷观察；不转成当前内需判断",
+      "risks": [],
+      "relative_to": null,
+      "comparison_basis": null,
+      "absolute_direction": null,
+      "evidence": {
+        "quote": "上季度信贷需求偏弱。",
+        "start": 0,
+        "end": 10
+      },
+      "industries": [],
+      "themes": [],
+      "styles": [],
+      "evidence_spans": [
+        {
+          "quote": "上季度信贷需求偏弱。",
+          "start": 0,
+          "end": 10
+        }
+      ],
+      "related_passage_ids": [
+        "p0"
+      ],
+      "qualifiers": [],
+      "statement_role": "回顾",
+      "policy_stance": "未明确",
+      "indicator_change": "未明确"
+    },
+    {
+      "dimension": "宏观经济",
+      "object_id": "macro.overall",
+      "standard_object": "整体经济",
+      "sub_objects": [],
+      "original_object": "整体经济",
+      "scope_level": "整体",
+      "direction": "乐观",
+      "state": "明确观点",
+      "nature": "当前基本面判断",
+      "horizon": "未明确",
+      "time_expression": "",
+      "conditional": false,
+      "trigger": null,
+      "logic": "原文明示整体经济修复/恢复，保留不均衡或风险限定",
+      "risks": [
+        "内需恢复仍不均衡"
+      ],
+      "relative_to": null,
+      "comparison_basis": null,
+      "absolute_direction": null,
+      "evidence": {
+        "quote": "当前整体经济正在逐步修复，但内需恢复仍不均衡。",
+        "start": 10,
+        "end": 33
+      },
+      "industries": [],
+      "themes": [],
+      "styles": [],
+      "evidence_spans": [
+        {
+          "quote": "当前整体经济正在逐步修复，但内需恢复仍不均衡。",
+          "start": 10,
+          "end": 33
+        }
+      ],
+      "related_passage_ids": [
+        "p1"
+      ],
+      "qualifiers": [],
+      "statement_role": "判断",
+      "policy_stance": "未明确",
+      "indicator_change": "未明确"
+    },
+    {
+      "dimension": "宏观经济",
+      "object_id": "macro.monetary",
+      "standard_object": "货币政策",
+      "sub_objects": [],
+      "original_object": "货币政策",
+      "scope_level": "整体",
+      "direction": null,
+      "state": "仅提及",
+      "nature": "当前基本面判断",
+      "horizon": "未明确",
+      "time_expression": "",
+      "conditional": false,
+      "trigger": null,
+      "logic": "原文只描述宽松状态，没有明确投资方向",
+      "risks": [],
+      "relative_to": null,
+      "comparison_basis": null,
+      "absolute_direction": null,
+      "evidence": {
+        "quote": "货币政策保持宽松。",
+        "start": 33,
+        "end": 42
+      },
+      "industries": [],
+      "themes": [],
+      "styles": [],
+      "evidence_spans": [
+        {
+          "quote": "货币政策保持宽松。",
+          "start": 33,
+          "end": 42
+        }
+      ],
+      "related_passage_ids": [
+        "p2"
+      ],
+      "qualifiers": [],
+      "statement_role": "判断",
+      "policy_stance": "宽松",
+      "indicator_change": "未明确"
+    },
+    {
+      "dimension": "宏观经济",
+      "object_id": "macro.inflation",
+      "standard_object": "通胀",
+      "sub_objects": [],
+      "original_object": "通胀",
+      "scope_level": "整体",
+      "direction": null,
+      "state": "仅提及",
+      "nature": "当前基本面判断",
+      "horizon": "未明确",
+      "time_expression": "",
+      "conditional": false,
+      "trigger": null,
+      "logic": "原文仅描述同比变动，不推断经济或投资环境方向",
+      "risks": [],
+      "relative_to": null,
+      "comparison_basis": null,
+      "absolute_direction": null,
+      "evidence": {
+        "quote": "通胀同比回落。",
+        "start": 42,
+        "end": 49
+      },
+      "industries": [],
+      "themes": [],
+      "styles": [],
+      "evidence_spans": [
+        {
+          "quote": "通胀同比回落。",
+          "start": 42,
+          "end": 49
+        }
+      ],
+      "related_passage_ids": [
+        "p3"
+      ],
+      "qualifiers": [],
+      "statement_role": "判断",
+      "policy_stance": "未明确",
+      "indicator_change": "下降"
+    }
+  ],
+  "topic": {
+    "object_id": "macro.overall",
+    "detail": null,
+    "related_object_ids": [
+      "macro.growth",
+      "macro.demand",
+      "macro.consumption",
+      "macro.investment",
+      "macro.exports",
+      "macro.inflation",
+      "macro.monetary",
+      "macro.fiscal",
+      "macro.liquidity",
+      "macro.external"
+    ]
+  },
+  "related_passages": [
+    {
+      "passage_id": "p0",
+      "quote": "上季度信贷需求偏弱。",
+      "start": 0,
+      "end": 10,
+      "object_ids": [
+        "macro.demand"
+      ],
+      "relevance": "合成语料：按全文目标对象保留本句及风险、限定和历史语境"
+    },
+    {
+      "passage_id": "p1",
+      "quote": "当前整体经济正在逐步修复，但内需恢复仍不均衡。",
+      "start": 10,
+      "end": 33,
+      "object_ids": [
+        "macro.overall",
+        "macro.demand"
+      ],
+      "relevance": "合成语料：按全文目标对象保留本句及风险、限定和历史语境"
+    },
+    {
+      "passage_id": "p2",
+      "quote": "货币政策保持宽松。",
+      "start": 33,
+      "end": 42,
+      "object_ids": [
+        "macro.monetary"
+      ],
+      "relevance": "合成语料：按全文目标对象保留本句及风险、限定和历史语境"
+    },
+    {
+      "passage_id": "p3",
+      "quote": "通胀同比回落。",
+      "start": 42,
+      "end": 49,
+      "object_ids": [
+        "macro.inflation"
+      ],
+      "relevance": "合成语料：按全文目标对象保留本句及风险、限定和历史语境"
+    }
+  ]
+}

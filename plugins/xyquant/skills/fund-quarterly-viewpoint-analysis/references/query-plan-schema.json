@@ -1,0 +1,368 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "V0.2 QueryPlan",
+  "type": "object",
+  "required": [
+    "kind"
+  ],
+  "properties": {
+    "kind": {
+      "enum": [
+        "single",
+        "screen",
+        "logic",
+        "history",
+        "compare",
+        "consensus",
+        "distribution",
+        "manager_latest",
+        "manager_history",
+        "manager_compare",
+        "manager_screen",
+        "manager_changes",
+        "topic"
+      ]
+    },
+    "funds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "period": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "periods": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "fund_type": {
+      "enum": [
+        "主动权益",
+        "固收+"
+      ]
+    },
+    "object": {
+      "type": "string"
+    },
+    "detail": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "nature": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "horizon": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "where": {
+      "$ref": "#/$defs/expr"
+    },
+    "sample_only": {
+      "type": "boolean"
+    },
+    "within_previous": {
+      "type": "boolean"
+    },
+    "reset_scope": {
+      "type": "boolean"
+    },
+    "replace_where": {
+      "type": "boolean"
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5000
+    },
+    "actual_model_id": {
+      "type": "string"
+    },
+    "manager_original": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "view_basis": {
+      "enum": [
+        "absolute",
+        "relative",
+        "all"
+      ],
+      "default": "absolute"
+    },
+    "relative_to": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "objects": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "include_subthemes": {
+      "type": "boolean"
+    },
+    "manager": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "period_start": {
+      "type": "string"
+    },
+    "period_end": {
+      "type": "string"
+    },
+    "and_scope": {
+      "const": "same_fund_same_period"
+    },
+    "include_unchanged": {
+      "type": "boolean"
+    },
+    "last_n": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "related_objects": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "mode": {
+      "enum": [
+        "topic",
+        "comprehensive"
+      ]
+    }
+  },
+  "$defs": {
+    "expr": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "object",
+            "direction"
+          ],
+          "properties": {
+            "object": {
+              "type": "string"
+            },
+            "detail": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "nature": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "horizon": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "view_basis": {
+              "enum": [
+                "absolute",
+                "relative",
+                "all"
+              ],
+              "default": "absolute"
+            },
+            "relative_to": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "include_subthemes": {
+              "type": "boolean"
+            },
+            "object_id": {
+              "type": "string"
+            },
+            "direction": {
+              "enum": [
+                "乐观",
+                "中性",
+                "悲观",
+                "未提及"
+              ]
+            },
+            "qualification": {
+              "enum": [
+                "明确",
+                "条件性",
+                "全部"
+              ]
+            }
+          },
+          "not": {
+            "required": [
+              "object_id"
+            ]
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "object_id",
+            "direction"
+          ],
+          "properties": {
+            "object": {
+              "type": "string"
+            },
+            "detail": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "nature": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "horizon": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "view_basis": {
+              "enum": [
+                "absolute",
+                "relative",
+                "all"
+              ],
+              "default": "absolute"
+            },
+            "relative_to": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "include_subthemes": {
+              "type": "boolean"
+            },
+            "object_id": {
+              "type": "string"
+            },
+            "direction": {
+              "enum": [
+                "乐观",
+                "中性",
+                "悲观",
+                "未提及"
+              ]
+            },
+            "qualification": {
+              "enum": [
+                "明确",
+                "条件性",
+                "全部"
+              ]
+            }
+          },
+          "not": {
+            "required": [
+              "object"
+            ]
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "op",
+            "conditions"
+          ],
+          "properties": {
+            "op": {
+              "enum": [
+                "AND",
+                "OR"
+              ]
+            },
+            "conditions": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/expr"
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "description": "运行时由query_viewpoints.py显式校验字段及场景要求；本文件供Agent和后续API约定参考。",
+  "additionalProperties": false
+}

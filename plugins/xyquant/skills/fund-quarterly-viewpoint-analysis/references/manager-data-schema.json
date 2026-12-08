@@ -1,0 +1,8 @@
+{
+  "version":"0.2.0",
+  "quarterly_manager_lists":{"key":"record_id","fields":["record_id","fund_code","report_period","manager_list_original","names_json","manager_count","source_file","source_sheet","source_cell","data_version"],"missing":"保留名单缺失的基金—报告期行"},
+  "fund_period_managers":{"key":["record_id","manager_name"],"fields":["record_id","fund_code","report_period","manager_name","manager_list_original","manager_count","source_file","source_sheet","source_cell","data_version"],"identity":"精确姓名，无唯一经理ID，不合并相似姓名"},
+  "materialized_manager_fields":["period_manager_list","period_managers","manager_count","co_managed","manager_roster_status","matched_manager","manager_source_file","manager_source_sheet","manager_source_cell","data_version","attribution_note"],
+  "research_unit":"基金产品或管理团队披露材料，不是经理独立发言",
+  "cache":"纯文本提取Schema及规则不变，季度经理属性仅在查询时关联"
+}
