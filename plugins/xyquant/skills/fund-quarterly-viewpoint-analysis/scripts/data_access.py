@@ -5,6 +5,15 @@ from typing import Protocol
 from common import digest,dumps
 from manager_names import parse_managers,record_managers
 
+def set_csv_field_limit():
+    limit=sys.maxsize
+    while True:
+        try:
+            csv.field_size_limit(limit)
+            return
+        except OverflowError:
+            limit//=10
+
 SCHEMA='''
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS funds(code TEXT PRIMARY KEY,name TEXT,established TEXT,investment_type TEXT,manager_original TEXT,fund_type TEXT);
@@ -95,7 +104,7 @@ class LocalData:
 
 def build(source,target,samples=None,test_only=False):
     if Path(target).exists():raise ValueError('目标数据库已存在；请指定新路径，避免覆盖研究结果')
-    data=LocalData(target,True);db=data.db;csv.field_size_limit(sys.maxsize)
+    data=LocalData(target,True);db=data.db;set_csv_field_limit()
     data.setmeta('test_only',int(test_only));data.setmeta('dataset_id',digest(Path(source).name));n=0
     opener=gzip.open if str(source).endswith('.gz') else open
     try:

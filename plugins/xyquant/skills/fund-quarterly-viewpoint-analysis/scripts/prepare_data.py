@@ -3,7 +3,7 @@ import argparse,collections,csv,datetime,gzip,json,sys
 from pathlib import Path
 import openpyxl
 from common import digest,dumps
-from data_access import filehash,build,LocalData
+from data_access import filehash,build,LocalData,set_csv_field_limit
 from text_cleaning import clean
 from manager_names import parse_managers
 from fund_quarterly_layout import detect_layout
@@ -16,7 +16,7 @@ def prepare(source,out,baseline=None,samples=None):
     out.mkdir(parents=True,exist_ok=True);source_hash=filehash(source);version='mentor-v2-'+source_hash[:16]
     old={}
     if baseline:
-        csv.field_size_limit(sys.maxsize)
+        set_csv_field_limit()
         with gzip.open(baseline,'rt',encoding='utf-8-sig',newline='') as f:
             for r in csv.DictReader(f):old[r['记录ID']]=(r['原始值JSON'],r['文本SHA256'],r['来源单元格'])
     sm=json.loads(Path(samples).read_text()) if samples else [];wanted={r['record_id']:r for r in sm};updated=[];sample_checks=[]

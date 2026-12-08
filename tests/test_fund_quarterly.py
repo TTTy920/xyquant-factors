@@ -19,6 +19,18 @@ class FundQuarterlyTests(unittest.TestCase):
         else: self.assertNotEqual(r.returncode, 0)
         return r
 
+    def test_csv_import_handles_windows_c_long_limit(self):
+        self.run_code('''
+from unittest.mock import patch
+from data_access import set_csv_field_limit
+seen=[]
+def windows_csv_limit(limit):
+    seen.append(limit)
+    if limit>2147483647:raise OverflowError('Python int too large to convert to C long')
+with patch('data_access.csv.field_size_limit',side_effect=windows_csv_limit):set_csv_field_limit()
+assert 32767<seen[-1]<=2147483647
+''')
+
     def test_receive_checks_hashes_missing_records_and_complete_pages(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.run_code('''
