@@ -2,6 +2,14 @@
 
 四个期货 Skill 共用 `query_futures_data` 和本目录上一级的计算代码。使用当前宿主的 XYQuant 授权，权限为 `research:read`；未连接时按 [登录技能](../../../skills/xyquant-login/SKILL.md) 使用宿主授权入口。用户不需要服务器账号、SSH 或行情接口账号。
 
+## 两种取数方式
+
+执行这四个 Skill 的分析时，按下文显式使用 `dataset="bundle"` 下载完整数据；计算按下文命令和口径在本地执行。不要用直接查询的分页结果替代 Skill 的基础数据包。
+
+用户仅通过 MCP 查询原始数据时，选择具体数据集，工具直接返回数据行，不生成下载任务。可用数据集为 `crowding`、`member_positions`、`member_status`、`indicator_gaps`、`market_board`、`spot_prices`、`basis_history`、`strategy_nav`、`strategy_signals`、`strategy_attribution`、`calendar`。先用 `catalog` 查看必需参数。明确要求下载时也可直接申请 `bundle`。服务端按参数选择方式，不判断调用是否来自 Skill。
+
+直接查询默认最新实际数据日；可传 `date` 或 `start/end`（区间最多366日）。每页默认50行、最多200行，沿用原筛选条件、`data_version` 与 `next_offset` 翻页。源表里的净值、方向标签、贡献明细和快照指标按原值提供；分位、策略比较和套利配对仍由 Skill 本地计算。
+
 ## 取数
 
 1. 每次新的分析任务调用 `query_futures_data(dataset="catalog")` 确认当前批次、数据截止日和数据版本。目录查询不生成下载包，不把发布日期称为行情日期。
