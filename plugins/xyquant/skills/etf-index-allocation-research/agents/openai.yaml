@@ -1,0 +1,4 @@
+interface:
+  display_name: "买方 ETF 跟踪指数行业配置分析"
+  short_description: "供机构买方分析 ETF 跟踪指数的月度申万一级配置、集中度和跨期变化，并绘制图表"
+  default_prompt: "使用 $etf-index-allocation-research 分析沪深300最新可用月末的行业配置，展示前五大并绘制电子行业的趋势图。"

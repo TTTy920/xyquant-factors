@@ -44,6 +44,8 @@ RankIC测试使用 `factor-rankic`：因子可以来自用户文件或 MCP 授�
 
 期货研究提供四个本地计算 Skill：`futures-member-diagnosis`（拥挤度、会员热力图及会员比较）、`futures-strategy-comparison`（股指/商品/国债策略表现、信号及收益贡献）、`equity-basis-analysis`（股指基差与历史分位）、`equity-relative-value`（跨期及跨品种配对）。四个 Skill 通过 `query_futures_data` 下载同一份已发布研究数据，在用户电脑运行原计算代码。共享代码与[取数说明](plugins/xyquant/shared/futures/references/mcp-data.md)位于 `plugins/xyquant/shared/futures/`，需要 Python 3.10+ 及该目录的 `requirements.txt`。
 
+指数行业配置使用 [etf-index-allocation-research](plugins/xyquant/skills/etf-index-allocation-research/SKILL.md)：通过 `query_index_allocation_data` 下载指数成分权重、历史申万分类和 ETF 映射，在本地计算行业分布、集中度、跨期/跨指数差异、成分贡献并生成图表。
+
 A 类网下打新测算使用 [ipo-return-calculator](plugins/xyquant/skills/ipo-return-calculator/SKILL.md)：通过 `query_ipo_data` 获取 IPO 发行工作簿，在本地按账户规模、年份和板块测算打新收益，支持月度、年度与个股明细。用户也可直接提供本地 Excel。
 
 跨资产市场复盘使用 [cross-asset-market-review](plugins/xyquant/skills/cross-asset-market-review/SKILL.md)：直接获取公开行情与新闻，在本地生成单文件 HTML，覆盖宽基、行业、股债金、美股观察股、相关性和波动分位。HTML 入口需要 Python 3.10+；PDF 入口沿用原包的 ReportLab 与 Windows 微软雅黑字体配置。
@@ -60,7 +62,7 @@ RankIC 基础数据通过 `query_rankic_data` 下载；归因基础数据通过 
 
 通用因子下载保存在 `downloads/factors/`；四个业务 Skill 使用自己的 `xyquant-data/mcp-cache/` 缓存。客户端应按对应 Skill 的接收命令保存下载任务。
 
-当前插件加载 `xyquant-login`、`factor-download`、`portfolio-attribution`、`factor-rankic`、`stock-holding-diagnosis`、`factor-synthesis`、`futures-member-diagnosis`、`futures-strategy-comparison`、`equity-basis-analysis`、`equity-relative-value`、`ipo-return-calculator`、`cross-asset-market-review` 和 `single-asset-lppls`。
+当前插件加载 `xyquant-login`、`factor-download`、`portfolio-attribution`、`factor-rankic`、`stock-holding-diagnosis`、`factor-synthesis`、`futures-member-diagnosis`、`futures-strategy-comparison`、`equity-basis-analysis`、`equity-relative-value`、`ipo-return-calculator`、`cross-asset-market-review` 、`single-asset-lppls` 和 `etf-index-allocation-research`。
 
 通用因子保留目录、预览和导出四个工具，`get_export` 增加可选的文件下载凭据；策略与团队介绍统一使用 `query_strategy_research`，市场信号继续使用 `query_market_signals`。科技策略知识及策略个股因子值接口开发阶段暂不开放。
 
