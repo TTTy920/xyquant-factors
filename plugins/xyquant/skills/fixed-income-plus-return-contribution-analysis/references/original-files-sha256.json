@@ -1,0 +1,60 @@
+{
+  "files": {
+    "requirements.txt": "8235fb93841dab07cd8caca79a1c5317e7f8caf2df8abbd77a7fbcc1cf018dff",
+    "SKILL.md": "d6733363c4fac3259fb2bcd8c28e37b98a5b16460a9914b76ae4507025a435fc",
+    "references/mcp_adapter_contract.md": "dbc4c7ac87c3a2fbacb2d69aee10ee068690c0d796f0233f2f271fb50057076e",
+    "references/data_dictionary.md": "7e133be5e3a52dc964473c839ae75fe974f4fc4db9f3f105ebd335b5b8a6f771",
+    "references/business_rules.md": "3ba34b0eceb6f4b47e8fb59884f67b2b52995de2f47fe7cf825c366e4c1761fb",
+    "references/output_specification.md": "a08495bd816c3ae9de6763969799eb6ddffc078fe04b30002dc707014cb609cd",
+    "references/manager_matching.md": "0202c747c2e0ad34b126b6938fccbe51e082a09f8d9548dcaa1d31b78357dd74",
+    "references/interpretation_rules.md": "5989d59f8785161988220a3717e702a1f29a2e1f74e56cd8630d11021a383141",
+    "references/research_style.css": "00cb98c221403d9c96f0bacf6009efe15d52a37401435fff85690129df8716f6",
+    "references/rules.json": "5f3428a8d53ae0a7bcf784ff3cbe728d165b2a5415b7d82b9aadafce8766e4b6",
+    "references/query_rules.md": "6e78b1001e5a2d16fed8cec02ad93e45e020f744cbfcce26db9266b688a2fd68",
+    "scripts/bootstrap.py": "b65ce19f77015f7ba5be67c28ef5b4b9000d0f5e39a482a68f586aa47c6f13bd",
+    "scripts/store.py": "1cc2423474ff3726c7c2c90f48ef14e0854ff7f46342b7f36cd55e0843813d85",
+    "scripts/analysis.py": "bd4a48ef63cdc22b69977fb4472bf3d5efb1c1a22ed2243524db7fdf8dabf29f",
+    "scripts/interaction.py": "99800443d6d930c7b620bd69ee292388cf8edb0b70dd92b2a8222444a23e6ad7",
+    "scripts/query.py": "8d8c787127dddc4b574b9ec76cf49fab365b094815a1b9fa883f462f5c8f7cd2",
+    "scripts/adapter.py": "964a056d2918d55a2bef6361407f73e17b727bf017e20a667cda82d1cd4516ab",
+    "scripts/html_report.py": "5a547c2da22e8aea34aba3e2622afcf828a3a5a5db45e820e14d5d59862ec3c2",
+    "scripts/plotting.py": "244e58848104ce452f58c379a968fc42832cf22a669ccff59454d52a76bfd77f",
+    "scripts/export.py": "7d9073cdce3e382b609b099485774632697113a9cc6d8639f0dcf4b3f61ebe82",
+    "scripts/build_data.py": "bad557d52f16cbb2b8141386f0a4c0172aec97d13c1d329a2a69f35a0c771934",
+    "scripts/xlsx_export.py": "7f08fc76498f4cf936473b5055254a745be9c38ba76b1f66b9dcf6977c0bbd1d"
+  },
+  "approved_changes": {
+    "SKILL.md": [
+      {
+        "old": "# 固收+基金收益贡献分析 V0.2.1",
+        "new": "# 基于利润表的固收+基金收益拆分"
+      },
+      {
+        "old": "description: 查询、筛选、比较既有固收+基金股债收益贡献",
+        "new": "description: 基于利润表口径，查询、筛选、比较既有固收+基金股债收益贡献"
+      },
+      {
+        "old": "只使用授权数据，不调用独立外部模型API，不上传公司数据，不接生产MCP。",
+        "new": "只使用授权数据，通过 XYQuant MCP 获取原始工作簿，在本地运行原版建库、查询、统计及交付程序；不调用独立外部模型API，不向服务器上传用户研究结果。"
+      },
+      {
+        "old": "先读[业务规则](references/business_rules.md)、[查询与多轮契约](references/query_rules.md)。先确认当前会话可访问的数据源与用户已有授权，不假设跨会话记忆。",
+        "new": "先读[业务规则](references/business_rules.md)、[查询与多轮契约](references/query_rules.md)。先确认当前会话可访问的数据源与用户已有授权，不假设跨会话记忆。\n\n用户明确指定已有授权数据库或Excel时按下列原版流程处理；否则先按 [XYQuant取数](references/mcp-data.md) 下载当前授权工作簿。MCP只提供原始Excel，不执行筛选、排名、统计或报告。所有Python命令使用 `python -X utf8` 运行。"
+      },
+      {
+        "old": "部署和后续真实MCP接入见[数据访问契约](references/mcp_adapter_contract.md)，不虚构真实服务名称或参数。",
+        "new": "部署与数据分层见[数据访问契约](references/mcp_adapter_contract.md)，实际取数参数见[XYQuant取数](references/mcp-data.md)。"
+      }
+    ],
+    "references/mcp_adapter_contract.md": [
+      {
+        "old": "# 本地架构、可信元信息与未来MCP",
+        "new": "# 本地架构、可信元信息与MCP取数"
+      },
+      {
+        "old": "真实MCP仍需提供：服务能力和schema、鉴权及机构权限、精度／布尔／缺失传输、数据版本与修订、分页快照一致性、限流超时、来源引用及导出许可、经理ID和日期语义。届时另写Store适配、做同版本原表标准答案回归、权限和真实客户端端到端验收。当前没有生产MCP调用、虚构工具名或接口参数。",
+        "new": "XYQuant MCP 的 `query_fund_return_data` 提供当前授权原始工作簿的目录、版本及限时下载凭据。使用者取得完整 Excel 后，由原版 ExcelAdapter、build_data、SQLiteStore 和 Engine 在本地完成后续工作；不替换 Store 的数值字段、状态、快照与版本契约。具体调用和本地初始化见 [mcp-data.md](mcp-data.md)。数据更新继续遵循原版候选库核验流程，服务器不执行研究计算。"
+      }
+    ]
+  }
+}

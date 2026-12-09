@@ -1,0 +1,4 @@
+interface:
+  display_name: "基于利润表的固收+基金收益拆分"
+  short_description: "查询股债、股息、票息和资本利得贡献，分析基金及经理快照"
+  default_prompt: "使用 $fixed-income-plus-return-contribution-analysis 分析指定基金的收益贡献。"

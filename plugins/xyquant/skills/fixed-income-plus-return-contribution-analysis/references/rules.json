@@ -1,0 +1,11 @@
+{
+  "prototype_version": "0.2.1",
+  "rules_version": "mentor-2026-12-08-v1",
+  "expected_fund_count": 3117,
+  "included_categories": null,
+  "included_codes": null,
+  "default_top_n": 10,
+  "max_top_n": 5000,
+  "max_export_rows": 5000,
+  "allow_cross_period_aggregation": false
+}

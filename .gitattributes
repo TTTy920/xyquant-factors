@@ -10,3 +10,4 @@ plugins/xyquant/skills/equity-basis-analysis/agents/openai.yaml -text whitespace
 plugins/xyquant/skills/equity-relative-value/agents/openai.yaml -text whitespace=cr-at-eol
 plugins/xyquant/skills/etf-index-allocation-research/agents/openai.yaml -text whitespace=cr-at-eol
 plugins/xyquant/skills/industry-rotation-backtest/** -text whitespace=cr-at-eol
+plugins/xyquant/skills/fixed-income-plus-return-contribution-analysis/** -text whitespace=cr-at-eol
