@@ -1,0 +1,411 @@
+<section id="mb-market-history" hidden aria-label="融资与成交额历史统计">
+  <header class="mb-heading">
+    <h1>融资与成交额信号回测</h1>
+    <div class="text-muted text-small mb-period"></div>
+  </header>
+
+  <div id="mb-introduction" class="mb-introduction">
+    <section class="mb-intro-part" aria-labelledby="mb-signal-principle">
+      <h2 id="mb-signal-principle">背离原理</h2>
+      <p>长期走势相近的指标，短期内可能出现分歧。若两个指标在同一观察区间内一升一降，就形成方向背离。观察背离后不同资产和风格的相对表现，可以检验这种分歧是否提供了有用的信号。</p>
+    </section>
+    <section class="mb-intro-part" aria-labelledby="mb-backtest-method">
+      <h2 id="mb-backtest-method">回测方法</h2>
+      <dl class="mb-intro-method">
+        <div><dt>判断方向</dt><dd>分别计算两个指标最近 20 个交易日的简单均线，并各自与上一交易日的均线比较。一升一降计为背离。</dd></div>
+        <div><dt>确认信号</dt><dd>以指标观测日的下一交易日为确认日，按融资余额在该日开盘前可得处理。连续同方向背离只统计首次。</dd></div>
+        <div><dt>计算收益</dt><dd>短期看 1、3、5、10 日，中期看 20、40、60 日，较长期看 120 日，均按交易日计算累计收益。股债从确认日共同收盘起算，股票内部从确认日开盘起算并计为第 1 日。每个窗口只纳入两边起止价格齐全的样本。</dd></div>
+      </dl>
+      <p id="mb-retest-comparison" class="text-small text-muted"></p>
+    </section>
+  </div>
+
+  <section id="mb-effect-summary" class="mb-effect" aria-labelledby="mb-effect-title">
+    <h2 id="mb-effect-title">背离后的相对表现</h2>
+    <table class="table table-sm mb-effect-table" aria-labelledby="mb-effect-title" aria-describedby="mb-effect-note">
+      <colgroup><col class="mb-effect-category"><col class="mb-effect-direction" span="2"><col></colgroup>
+      <thead><tr>
+        <th scope="col">比较</th>
+        <th scope="col">融资升、成交额降</th>
+        <th scope="col">融资降、成交额升</th>
+        <th scope="col">历史样本中的倾向</th>
+      </tr></thead>
+      <tbody id="mb-effect-body"></tbody>
+    </table>
+    <p id="mb-effect-note" class="text-small text-muted"></p>
+  </section>
+
+  <div class="viz-row mb-toolbar" aria-label="收益统计设置">
+    <div class="viz-row" role="group" aria-label="收益统计方式">
+      <button class="btn btn-ghost" type="button" data-stat="mean" aria-pressed="true">平均值</button>
+      <button class="btn btn-ghost" type="button" data-stat="median" aria-pressed="false">中位数</button>
+    </div>
+    <div id="mb-global-selection" class="text-small text-muted" aria-live="polite"></div>
+  </div>
+
+  <div id="mb-all-panels" class="mb-all-panels"></div>
+
+  <details class="mb-sources">
+    <summary class="cursor-interaction text-small">统计口径与数据来源</summary>
+    <dl class="text-small">
+      <div><dt>研究参考</dt><dd>兴证金工《花开股市，相似几何系列之六：背离现象下的交易机会探究》</dd></div>
+      <div><dt>未背离</dt><dd>包括同升、同降和至少一项持平的日期，逐日取样。</dd></div>
+      <div><dt>全局</dt><dd>统计区间内所有可判定日期，包括持续发生背离的日期。各收益窗口逐项使用有完整行情的配对样本。</dd></div>
+      <div><dt>收益差</dt><dd>每个样本先计算左表收益减右表收益，再取均值或中位数。每格使用同一组配对样本。</dd></div>
+      <div><dt>数据来源</dt><dd class="mb-links">
+        <a href="https://data.eastmoney.com/rzrq/" target="_blank" rel="noopener noreferrer">融资余额</a>
+        <a href="https://www.csindex.com.cn/" target="_blank" rel="noopener noreferrer">中证指数</a>
+        <a href="https://www.cnindex.com.cn/" target="_blank" rel="noopener noreferrer">国证指数</a>
+        <a href="https://yield.chinabond.com.cn/cbweb-mn/indices/single_index_query" target="_blank" rel="noopener noreferrer">中债指数</a>
+        <a href="https://www.swsresearch.com/institute_sw/allIndex/releasedIndex" target="_blank" rel="noopener noreferrer">申万行业指数</a>
+      </dd></div>
+    </dl>
+  </details>
+
+
+</section>
+
+<style>
+  #mb-market-history { display: grid; gap: calc(var(--font-size-base) * 0.92); min-width: 0; }
+  #mb-market-history .mb-heading { padding-inline-end: min(19%, 90px); }
+  #mb-market-history .mb-period { margin-block-start: calc(var(--font-size-base) * 0.42); }
+  #mb-market-history .mb-introduction { display: grid; gap: calc(var(--font-size-base) * 0.85); min-width: 0; }
+  #mb-market-history .mb-intro-part { display: grid; gap: calc(var(--font-size-base) * 0.3); }
+  #mb-market-history .mb-intro-part .mb-intro-method { margin-block: 0; }
+  #mb-market-history .mb-intro-method dd { color: var(--foreground); }
+  #mb-market-history .mb-effect { display: grid; gap: calc(var(--font-size-base) * 0.45); min-width: 0; }
+  #mb-market-history .mb-effect-table { width: 100%; table-layout: fixed; margin-block: 0; }
+  #mb-market-history .mb-effect-category { width: min(6em, 15%); }
+  #mb-market-history .mb-effect-direction { width: min(17em, 26%); }
+  #mb-market-history .mb-effect-table th, #mb-market-history .mb-effect-winner { font-weight: 500; }
+  #mb-market-history .mb-effect-table th, #mb-market-history .mb-effect-table td { vertical-align: top; overflow-wrap: anywhere; }
+  #mb-market-history .mb-effect-periods { display: grid; gap: calc(var(--font-size-base) * 0.4); }
+  #mb-market-history .mb-all-panels { display: grid; gap: calc(var(--font-size-base) * 1.65); min-width: 0; }
+  #mb-market-history .mb-toolbar { justify-content: space-between; }
+  #mb-market-history .mb-panel-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: calc(var(--font-size-base) * 0.6); }
+  #mb-market-history .mb-panel-note { margin-block-start: calc(var(--font-size-base) * 0.25); }
+  #mb-market-history .mb-industry-control { min-width: min(100%, 180px); }
+  #mb-market-history .mb-heat-section { display: grid; gap: calc(var(--font-size-base) * 0.6); min-width: 0; }
+  #mb-market-history .mb-heatmaps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 268px), 1fr)); gap: calc(var(--font-size-base) * 1.05); min-width: 0; }
+  #mb-market-history .mb-heat-mobile-tabs { display: none; }
+  #mb-market-history .mb-heat-matrix { table-layout: fixed; border-collapse: separate; border-spacing: 3px; width: 100%; }
+  #mb-market-history .mb-heat-matrix th { text-align: center; font-weight: 500; }
+  #mb-market-history .mb-heat-matrix th:first-child { width: 3.6em; text-align: left; }
+  #mb-market-history .mb-heat-matrix th span { display: block; }
+  #mb-market-history .mb-heat-panel { min-width: 0; }
+  #mb-market-history .mb-heat-panel h3 { margin-block-end: calc(var(--font-size-base) * 0.3); }
+  #mb-market-history .mb-heat-matrix td { padding: 0; }
+  #mb-market-history .mb-heat-mark { display: block; inline-size: 100%; padding-inline: 0; padding-block: calc(var(--font-size-base) * 0.28); border: 0; border-radius: 2px; background: var(--mb-heat-fill); color: var(--foreground); font: inherit; }
+  #mb-market-history .mb-heat-mark[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--ring); font-weight: 500; }
+  #mb-market-history .mb-heat-footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: calc(var(--font-size-base) * 0.5); }
+  #mb-market-history .mb-heat-selection { color: var(--foreground); font-weight: 500; }
+  #mb-market-history .mb-heat-legend { display: inline-flex; align-items: center; flex-wrap: wrap; gap: calc(var(--font-size-base) * 0.36); }
+  #mb-market-history .mb-heat-swatch { display: inline-block; block-size: 0.72em; inline-size: 1.6em; background: var(--mb-heat-fill); }
+  #mb-market-history [hidden] { display: none !important; }
+  #mb-market-history .mb-sources { padding-block: calc(var(--font-size-base) * 0.4); }
+  #mb-market-history dl { display: grid; gap: calc(var(--font-size-base) * 0.4); margin-block: calc(var(--font-size-base) * 0.55) 0; }
+  #mb-market-history dl > div { display: grid; grid-template-columns: minmax(4.3em, auto) 1fr; }
+  #mb-market-history dt { font-weight: 500; color: var(--foreground); }
+  #mb-market-history dd { margin-inline: 0; color: var(--muted-foreground); }
+  #mb-market-history .mb-links { display: flex; flex-wrap: wrap; gap: calc(var(--font-size-base) * 0.55); }
+  @media (max-width: 600px) {
+    #mb-market-history .mb-heat-mobile-tabs { display: flex; }
+    #mb-market-history .mb-heatmaps { grid-template-columns: minmax(0, 1fr); }
+    #mb-market-history .mb-heat-panel:not([data-heat-active="true"]) { display: none; }
+  }
+  @media (pointer: coarse) { #mb-market-history .mb-heat-mark { min-block-size: 44px; } }
+</style>
+
+<script type="module">
+const root = document.getElementById('mb-market-history');
+const data = await window.divergencePanelInput;
+root.querySelector('.mb-period').textContent = data.dates.join(' 至 ');
+root.hidden = false;
+const statisticButtons = [...root.querySelectorAll('[data-stat]')];
+const globalSelection = root.querySelector('#mb-global-selection');
+const panelContainer = root.querySelector('#mb-all-panels');
+const industrySelect = node('select', 'form-select');
+industrySelect.id = 'mb-industry-select';
+const values = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'exceptZero' });
+const legendValues = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1, signDisplay: 'exceptZero' });
+const integers = new Intl.NumberFormat('zh-CN');
+const marketLabels = {
+  upDown: ['融资升', '成交额降'], downUp: ['融资降', '成交额升'], neutral: ['未发生', '背离'], global: ['全局'],
+};
+const marketNames = { upDown: '融资升、成交额降', downUp: '融资降、成交额升', neutral: '未发生背离', global: '全局' };
+const panelLabels = {
+  credit: { left: '股票', right: '债券', difference: '股债', note: '中证全指全收益与中债新综合财富' },
+  scale: { left: '沪深 300', right: '中证 2000', difference: '大小盘', note: '' },
+  style: { left: '国证价值', right: '国证成长', difference: '风格', note: '' },
+};
+const viewLabels = { credit: '股债', scale: '大小盘', style: '价值与成长', industry: '申万行业' };
+const statLabels = { mean: '均值', median: '中位数' };
+const comparisonLabels = { credit: ['股票', '债券'], scale: ['大盘', '小盘'], style: ['价值', '成长'] };
+const comparisonPeriods = [
+  { label: '短期', windows: [1, 3, 5, 10] },
+  { label: '中期', windows: [20, 40, 60] },
+  { label: '较长期', windows: [120] },
+];
+let selection = normalize(window.openai?.widgetState?.modelContent);
+const panels = Object.fromEntries(Object.entries(viewLabels).map(([view, title]) => [view, makePanel(view, title)]));
+const { eligibleDays, changedDays, upDownEvents, downUpEvents, changedCells, maxDisplayChange } = data.comparison;
+const eventCount = integers.format(upDownEvents + downUpEvents);
+const dayChange = changedDays === 0 ? `${integers.format(eligibleDays)} 个可判定交易日的信号分类全部一致`
+  : `${integers.format(changedDays)} 个交易日的信号分类有变化`;
+const cellChange = changedCells === 0 ? '各收益窗口的均值和中位数差异均为 0.00 个百分点。'
+  : `${integers.format(changedCells)} 格收益统计有变化，最大差异为 ${maxDisplayChange.toFixed(2)} 个百分点。`;
+root.querySelector('#mb-retest-comparison').textContent =
+  `与原口径相比，${dayChange}。按均线识别出 ${eventCount} 次背离。${cellChange}`;
+
+function normalize(candidate) {
+  const requestedState = ['sameUp', 'sameDown'].includes(candidate?.state) ? 'neutral' : candidate?.state;
+  return {
+    state: data.states.includes(requestedState) ? requestedState : 'downUp',
+    days: data.windows.includes(candidate?.days) ? candidate.days : 10,
+    statistic: candidate?.statistic === 'median' ? 'median' : 'mean',
+    industry: data.industries.includes(candidate?.industry) ? candidate.industry : '通信',
+  };
+}
+
+function currentLabels(view) {
+  if (view !== 'industry') return panelLabels[view];
+  return { left: selection.industry, right: '中证全指', difference: '行业', note: '行业与中证全指按共同有效样本比较' };
+}
+
+function node(tag, className, content) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (content !== undefined) element.textContent = content;
+  return element;
+}
+
+function windowWinner(view, state, days) {
+  if (view === 'industry') {
+    const { names } = data.summary.industryLeaders[state][days];
+    return names.length === 1 ? names[0] : `${names.join('、')}并列第一`;
+  }
+  const [, , spread] = data.panels[state][days][view];
+  if (values.format(spread) === '0.00') return '持平';
+  const [left, right] = comparisonLabels[view];
+  return spread > 0 ? left : right;
+}
+
+function periodLabel(view, winners) {
+  if (winners.size === 1) return winners.values().next().value;
+  if (view === 'industry') return '领先行业不同';
+  return winners.size === 2 && winners.has('持平') ? '部分窗口持平' : '方向不一致';
+}
+
+function winnerCell(view, state) {
+  const cell = node('td');
+  const entries = node('div', 'mb-effect-periods');
+  for (const { label, windows } of comparisonPeriods) {
+    const winners = new Set(windows.map(days => windowWinner(view, state, days)));
+    entries.append(node('div', 'mb-effect-winner', `${label} · ${periodLabel(view, winners)}`));
+  }
+  cell.append(entries);
+  return cell;
+}
+
+function renderEffectSummary() {
+  const { tests } = data.effects;
+  const findTest = (panel, state, days) => tests.find(test => test.panel === panel && test.state === state && test.days === days);
+  const changeAt = (panel, state, days) => values.format(findTest(panel, state, days).effect);
+  const size40 = findTest('scale', 'upDown', 40);
+  const earlyBond = tests.filter(test => test.panel === 'credit' && test.days <= 40).every(test => test.effect < 0);
+  const large = tests.filter(test => test.panel === 'scale' && test.state === 'upDown').every(test => test.effect > 0);
+  const earlyValue = tests.filter(test => test.panel === 'style' && test.state === 'downUp' && test.days <= 20)
+    .every(test => test.effect > 0);
+  root.querySelector('#mb-effect-note').textContent =
+    '两种背离列逐窗口比较平均收益。行业按各窗口 31 个行业与中证全指的共同有效样本排名。收益差保留两位小数后为 0.00 个百分点时，记为持平或并列。右列是平均相对收益较未背离组的变化，单位为百分点。';
+
+  const narratives = {
+    credit: (earlyBond ? '两种背离在 1–40 日各窗口均相对偏债。' : '') +
+      `融资降、成交额升后，股减债的收益差变化由 10 日的 ${changeAt('credit', 'downUp', 10)} 变为 60 日的 ${changeAt('credit', 'downUp', 60)}。`,
+    scale: `融资升、成交额降后，${large ? '8 个窗口较未背离组均相对偏大盘。' : ''}40 日的沪深 300 减中证 2000 收益差变化为 ${values.format(size40.effect)}，校正后 p 值为 ${size40.pAdjusted.toFixed(3)}。反向背离的 120 日变化为 ${changeAt('scale', 'downUp', 120)}。`,
+    style: `融资降、成交额升后，${earlyValue ? '1–20 日各窗口均相对偏价值。' : ''}价值减成长的收益差在 10 日变化 ${changeAt('style', 'downUp', 10)}，60 日变化 ${changeAt('style', 'downUp', 60)}。`,
+    industry: `融资降、成交额升后，非银金融相对中证全指的收益差在 20、40、60 日分别变化 ${[20, 40, 60].map(days => changeAt('非银金融', 'downUp', days)).join('、')}，120 日变化 ${changeAt('非银金融', 'downUp', 120)}。`,
+  };
+  const body = root.querySelector('#mb-effect-body');
+  for (const [view, title] of Object.entries(viewLabels)) {
+    const row = node('tr');
+    const heading = node('th', '', title);
+    heading.scope = 'row';
+    row.append(heading, winnerCell(view, 'upDown'), winnerCell(view, 'downUp'), node('td', '', narratives[view]));
+    body.append(row);
+  }
+}
+
+function makePanel(view, title) {
+  const section = node('section', 'mb-heat-section');
+  section.dataset.viewPanel = view;
+  const heading = node('h2', '', title);
+  heading.id = `mb-panel-title-${view}`;
+  section.setAttribute('aria-labelledby', heading.id);
+  const header = node('div', 'mb-panel-header');
+  const headingGroup = node('div');
+  headingGroup.append(heading);
+  const { note } = currentLabels(view);
+  if (note) headingGroup.append(node('p', 'text-small text-muted mb-panel-note', note));
+  header.append(headingGroup);
+  if (view === 'industry') {
+    const control = node('div', 'mb-industry-control');
+    const label = node('label', 'form-label', '一级行业');
+    label.htmlFor = industrySelect.id;
+    control.append(label, industrySelect);
+    header.append(control);
+  }
+
+  const mobileGroup = node('div', 'viz-row mb-heat-mobile-tabs');
+  mobileGroup.setAttribute('role', 'group');
+  mobileGroup.setAttribute('aria-label', `${title}热力表指标`);
+  const mobileToggles = [0, 1, 2].map(index => {
+    const button = node('button', 'btn btn-ghost');
+    button.type = 'button';
+    button.dataset.heatToggle = String(index);
+    return button;
+  });
+  mobileGroup.append(...mobileToggles);
+  const heatmaps = node('div', 'mb-heatmaps');
+  const footer = node('div', 'mb-heat-footer');
+  const highlight = node('div', 'mb-heat-selection text-small');
+  const legend = node('div', 'mb-heat-legend text-small text-muted');
+  legend.setAttribute('aria-label', '色阶');
+  footer.append(highlight, legend);
+  section.append(header, mobileGroup, heatmaps, footer);
+  panelContainer.append(section);
+  const panel = { view, mobileToggles, heatmaps, highlight, legend, heatButtons: [], mobileMetric: 0 };
+  mobileToggles.forEach((button, index) => button.addEventListener('click', () => showMobileMetric(panel, index)));
+  return panel;
+}
+
+function getRow(view, state, days) {
+  const key = view === 'industry' ? selection.industry : view;
+  return data.panels[state][days][key];
+}
+
+function cellColor(value, limit) {
+  if (!Number.isFinite(value) || value === 0) return 'var(--muted)';
+  const intensity = 4 + 46 * Math.min(1, Math.abs(value) / limit) ** 0.68;
+  return `color-mix(in srgb, ${value < 0 ? 'var(--blue)' : 'var(--red)'} ${intensity}%, var(--background))`;
+}
+
+function renderHeatmaps(panel) {
+  const label = currentLabels(panel.view);
+  const statistic = statLabels[selection.statistic];
+  const first = selection.statistic === 'median' ? 3 : 0;
+  const descriptors = [
+    { title: `${label.left}收益${statistic}`, unit: '%', mobile: label.left },
+    { title: `${label.right}收益${statistic}`, unit: '%', mobile: label.right },
+    { title: `${label.difference}收益差${statistic}`, unit: '百分点', mobile: '收益差' },
+  ];
+  const matrix = data.windows.map(days => ({ days, cells: data.states.map(state => ({ state, row: getRow(panel.view, state, days) })) }));
+  const allMeasures = matrix.flatMap(item => item.cells.flatMap(cell => cell.row.slice(0, 6).map(Math.abs)));
+  const limit = Math.max(0.5, Math.ceil(Math.max(...allMeasures) * 2) / 2);
+  panel.heatButtons = [];
+  panel.heatmaps.replaceChildren(...descriptors.map(({ title, unit }, index) => {
+    const metric = node('section', 'mb-heat-panel');
+    metric.dataset.heatMetric = String(index);
+    const heading = node('h3', '', `${title}（${unit}）`);
+    heading.id = `mb-heat-label-${panel.view}-${index}`;
+    const table = node('table', 'mb-heat-matrix');
+    table.setAttribute('aria-labelledby', heading.id);
+    const thead = node('thead');
+    const labels = node('tr');
+    const windowHeader = node('th', 'text-small text-muted', '窗口');
+    windowHeader.scope = 'col';
+    labels.append(windowHeader);
+    for (const state of data.states) {
+      const column = node('th', 'text-small text-muted');
+      column.scope = 'col';
+      column.setAttribute('aria-label', marketNames[state]);
+      marketLabels[state].forEach(text => column.append(node('span', '', text)));
+      labels.append(column);
+    }
+    thead.append(labels);
+    const tbody = node('tbody');
+    for (const { days, cells } of matrix) {
+      const tr = node('tr');
+      const rowLabel = node('th', 'text-small text-muted tabular-nums', `${days} 日`);
+      rowLabel.scope = 'row';
+      tr.append(rowLabel);
+      for (const { state, row } of cells) {
+        const result = row[first + index];
+        const button = node('button', 'mb-heat-mark cursor-interaction tabular-nums', values.format(result));
+        button.type = 'button';
+        button.dataset.marketState = state;
+        button.dataset.days = String(days);
+        const cellLabel = `${marketNames[state]}，${days} 日，${title} ${values.format(result)} ${unit}，${integers.format(row[6])} 个共同样本`;
+        button.setAttribute('aria-label', cellLabel);
+        button.dataset.tooltip = cellLabel;
+        button.style.setProperty('--mb-heat-fill', cellColor(result, limit));
+        button.addEventListener('click', () => change({ ...selection, state, days }));
+        panel.heatButtons.push(button);
+        const cell = node('td');
+        cell.append(button);
+        tr.append(cell);
+      }
+      tbody.append(tr);
+    }
+    table.append(thead, tbody);
+    metric.append(heading, table);
+    return metric;
+  }));
+  panel.mobileToggles.forEach((toggle, index) => { toggle.textContent = descriptors[index].mobile; });
+  showMobileMetric(panel, panel.mobileMetric);
+  panel.legend.replaceChildren(...[-limit, 0, limit].flatMap(value => {
+    const swatch = node('span', 'mb-heat-swatch');
+    swatch.style.setProperty('--mb-heat-fill', cellColor(value, limit));
+    swatch.setAttribute('aria-hidden', 'true');
+    return [swatch, node('span', 'tabular-nums', legendValues.format(value))];
+  }));
+}
+
+function showMobileMetric(panel, index) {
+  panel.mobileMetric = index;
+  panel.heatmaps.querySelectorAll('[data-heat-metric]').forEach(metric => {
+    metric.dataset.heatActive = String(Number(metric.dataset.heatMetric) === panel.mobileMetric);
+  });
+  panel.mobileToggles.forEach(toggle => toggle.setAttribute('aria-pressed', String(Number(toggle.dataset.heatToggle) === panel.mobileMetric)));
+}
+
+function syncControls() {
+  for (const button of statisticButtons) button.setAttribute('aria-pressed', String(button.dataset.stat === selection.statistic));
+  industrySelect.value = selection.industry;
+  for (const panel of Object.values(panels)) {
+    for (const button of panel.heatButtons) {
+      const active = button.dataset.marketState === selection.state && Number(button.dataset.days) === selection.days;
+      if (button.getAttribute('aria-pressed') !== String(active)) button.setAttribute('aria-pressed', String(active));
+    }
+    panel.highlight.textContent = `${selection.days} 日 · ${integers.format(getRow(panel.view, selection.state, selection.days)[6])} 个共同样本`;
+  }
+  globalSelection.textContent = `已选 ${marketNames[selection.state]} · ${selection.days} 日收益窗口`;
+}
+
+function change(candidate, save = true) {
+  const next = normalize(candidate);
+  if (JSON.stringify(next) === JSON.stringify(selection)) return;
+  const statisticChanged = next.statistic !== selection.statistic;
+  const industryChanged = next.industry !== selection.industry;
+  selection = next;
+  if (statisticChanged) Object.values(panels).forEach(renderHeatmaps);
+  else if (industryChanged) renderHeatmaps(panels.industry);
+  syncControls();
+  if (save) window.openai?.setWidgetState?.({ modelContent: selection, privateContent: null })?.catch(() => {});
+}
+
+industrySelect.replaceChildren(...data.industries.map(name => new Option(name, name)));
+industrySelect.addEventListener('change', () => change({ ...selection, industry: industrySelect.value }));
+statisticButtons.forEach(button => button.addEventListener('click', () => change({ ...selection, statistic: button.dataset.stat })));
+const restore = event => {
+  const saved = event.detail?.globals?.widgetState?.modelContent;
+  if (saved) change(saved, false);
+};
+window.addEventListener('openai:set_globals', restore);
+window.addEventListener('pagehide', () => {
+  window.removeEventListener('openai:set_globals', restore);
+}, { once: true });
+Object.values(panels).forEach(renderHeatmaps);
+syncControls();
+renderEffectSummary();
+</script>
