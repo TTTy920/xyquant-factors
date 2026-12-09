@@ -1,5 +1,6 @@
 """Scoped query materialization preserves the original portrait calculations."""
 import importlib.util
+from contextlib import closing
 import json
 from pathlib import Path
 import sqlite3
@@ -18,7 +19,7 @@ class LocalSource:
     """Test-only raw records, independent of the remote query implementation."""
     def __init__(self,path,root):
         self.path,self.root=path,root;self.calls=[]
-        with sqlite3.connect(path) as db:
+        with closing(sqlite3.connect(path)) as db:
             datasets={}
             for table in qp.TABLES:
                 cols=list(db.execute('pragma table_info('+table+')'))
@@ -28,7 +29,7 @@ class LocalSource:
     def require_catalog(self):pass
     def query(self,dataset,**args):
         self.calls.append((dataset,args))
-        with sqlite3.connect(self.path) as db:
+        with closing(sqlite3.connect(self.path)) as db:
             db.row_factory=sqlite3.Row
             fund,alias=lookup(db,args['fund']) if 'fund' in args else (None,None)
             code=fund['fund_code'] if fund else None
