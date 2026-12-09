@@ -1,4 +1,5 @@
 """Portable divergence entry points and authorized five-file installation."""
+import csv
 import hashlib
 import importlib.util
 import io
@@ -13,9 +14,11 @@ from unittest.mock import patch
 import zipfile
 
 ROOT=Path(__file__).resolve().parents[1]
-SKILL=ROOT/'plugins/xyquant/skills/financing-turnover-divergence'
+SKILL=ROOT/'plugins/xyquant/skills/indicator-divergence-backtest'
 spec=importlib.util.spec_from_file_location('divergence_transfer',SKILL/'scripts/transfer.py')
 transfer=importlib.util.module_from_spec(spec);spec.loader.exec_module(transfer)
+spec=importlib.util.spec_from_file_location('divergence_prepare',SKILL/'scripts/prepare_inputs.py')
+prepare=importlib.util.module_from_spec(spec);spec.loader.exec_module(prepare)
 
 
 def encoded(value):
@@ -65,17 +68,46 @@ class DivergenceTests(unittest.TestCase):
                 transfer.save(project,job)
             for name,content in files.items():self.assertEqual((target/name).read_bytes(),content)
 
+    def test_prepare_preserves_raw_data_and_refreshes_demo_inputs_in_place(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory=Path(tmp)/'current';directory.mkdir()
+            for name in prepare.FILES:
+                (directory/name).write_text('date,code,open,close\n2026-12-07,000300,1,2\n',encoding='utf-8')
+            signals=directory/'signals.csv'
+            signals.write_text('date,financing,turnover,turnover_sh,turnover_sz\n2026-12-07,100,30,10,20\n',encoding='utf-8')
+            originals={name:(directory/name).read_bytes() for name in prepare.FILES}
+            first=prepare.prepare(directory)
+            for name,content in originals.items():self.assertEqual((directory/name).read_bytes(),content)
+            with (directory/'indicators.csv').open(encoding='utf-8',newline='') as source:
+                records={row['indicator_id']:row for row in csv.DictReader(source)}
+            self.assertEqual(records['financing']['available_at'],'2026-12-07T18:00:00')
+            self.assertEqual(records['turnover']['available_at'],'2026-12-07T15:00:00')
+            self.assertEqual(records['turnover']['value'],'30')
+            self.assertEqual(json.loads((directory/'market.json').read_text())['data_version'],first['data_version'])
+            signals.write_text(signals.read_text().replace(',100,',',101,'),encoding='utf-8')
+            second=prepare.prepare(directory)
+            self.assertEqual(first['path'],second['path']);self.assertNotEqual(first['data_version'],second['data_version'])
+            with (directory/'indicators.csv').open(encoding='utf-8',newline='') as source:
+                records={row['indicator_id']:row for row in csv.DictReader(source)}
+            self.assertEqual(records['financing']['value'],'101')
+            self.assertFalse(list(directory.glob('.prepare-*')))
+            self.assertFalse(list(directory.rglob('*.zip')))
+            before=(directory/'indicators.csv').read_bytes()
+            signals.write_text('date,financing\n2026-12-07,102\n',encoding='utf-8')
+            with self.assertRaises(ValueError):prepare.prepare(directory)
+            self.assertEqual((directory/'indicators.csv').read_bytes(),before)
+
     def test_packaged_entry_points_have_dependencies_and_no_private_data(self):
         sys.path.insert(0,str(ROOT/'scripts'))
         from package import build
         with tempfile.TemporaryDirectory() as tmp:
             with zipfile.ZipFile(build(Path(tmp))) as z:
                 names=z.namelist();z.extractall(tmp)
-            packaged=Path(tmp)/'xyquant/skills/financing-turnover-divergence'
-            for name in ('run.py','transfer.py'):
+            packaged=Path(tmp)/'xyquant/skills/indicator-divergence-backtest'
+            for name in ('run_backtest.py','transfer.py','prepare_inputs.py'):
                 result=subprocess.run([sys.executable,'-B',str(packaged/'scripts'/name),'--help'],capture_output=True,text=True,timeout=30)
                 self.assertEqual(result.returncode,0,result.stderr);self.assertIn('usage:',result.stdout)
-            self.assertFalse(any('/financing-turnover-divergence/' in n and n.endswith(('.csv','snapshot.json','.xlsx')) for n in names))
+            self.assertFalse(any('/indicator-divergence-backtest/' in n and n.endswith(('.csv','snapshot.json','.xlsx')) for n in names))
 
 
 if __name__=='__main__':unittest.main()

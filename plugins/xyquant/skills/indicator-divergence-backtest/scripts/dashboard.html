@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>指标背离回测</title>
+<style>
+:root{color-scheme:light dark;--paper:light-dark(#fff,#1c2026);--ink:light-dark(#203041,#eef2f6);--muted:light-dark(#516477,#b2bfcd);--rule:light-dark(#dce4eb,#4b5865);--gray:light-dark(#f0f3f6,#292f39);--blue:light-dark(#7fb8f3,#3273ad);--red:light-dark(#f29d99,#aa514d);--up:light-dark(#235a98,#80b8ff);--down:light-dark(#ae463f,#f49289);--neutral:light-dark(#976616,#e7b877);--global:light-dark(#496775,#aecbd8);--focus:light-dark(#2a5982,#b0cdf3)}
+*{box-sizing:border-box}
+body{max-width:1120px;margin:auto;padding:clamp(12px,3vw,32px);background:var(--paper);color:var(--ink);font:14px/1.55 system-ui,sans-serif}
+h1,h2,h3,p,dl,dd,figure{margin:0} h1,h2,h3,th,dt{font-weight:600} h1{font-size:1.55rem} h2{font-size:1.18rem} h3{font-size:1rem}
+main,.metric-panel,.grid-item{display:grid;gap:12px} main{gap:24px}
+.muted{color:var(--muted)} .meta,.legend{font-size:.88rem}
+.method{display:grid;gap:4px;margin-top:6px}.method div{display:grid;grid-template-columns:minmax(4.5em,6em) minmax(0,1fr);gap:8px}
+.matrix-wrap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th,td{padding:5px 6px;border-bottom:1px solid var(--rule);overflow-wrap:anywhere;text-align:start;vertical-align:top}
+.overview th:first-child{width:15%}.overview th:nth-child(2),.overview th:nth-child(3){width:24%}
+.overview td{line-height:1.45}.period+ .period{margin-top:3px}
+.matrix{border-collapse:separate;border-spacing:3px}.matrix th{font-size:.83rem;font-weight:500;text-align:center}.matrix th:first-child{width:3.45em;text-align:start}.matrix td{padding:0;border:0}
+.heat{font:inherit;font-family:inherit;width:100%;min-height:32px;padding:2px 0;box-sizing:border-box;border:0;border-radius:3px;color:var(--ink);font-size:.88rem;font-variant-numeric:tabular-nums;cursor:pointer}
+.heat[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--focus);font-weight:600}
+button,select{font:inherit;padding:5px 10px;border:1px solid var(--rule);border-radius:5px;background:var(--paper);color:var(--ink)}
+button[aria-pressed=true]:not(.heat){background:var(--ink);color:var(--paper)}
+button{cursor:pointer} :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.toolbar,.asset-title{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:7px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;color:var(--muted)}
+.key{display:inline-block;width:13px;height:8px;border-radius:2px;margin-right:4px}
+.plot svg{display:block;width:100%;height:auto} .plot text{fill:var(--muted);font:12px system-ui,sans-serif}
+.plot .grid{stroke:var(--rule);stroke-width:1}.plot path{fill:none;stroke-width:2}
+@media(max-width:830px){.matrix-wrap{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:610px){.matrix-wrap{grid-template-columns:1fr}.overview{font-size:.84rem}}
+@media(pointer:coarse){.heat{min-height:44px}}
+</style>
+</head>
+<body>
+<main>
+  <header><h1 id="title"></h1><p id="coverage" class="muted"></p></header>
+  <section aria-labelledby="principle-title">
+    <h2 id="principle-title">背离原理</h2>
+    <p>当两项指标各自的趋势一升一降时，它们对市场状态给出不同方向的信息。观察背离后各类资产和风格的历史表现，可检视这种分歧在哪些期限伴随较稳定的相对收益变化。</p>
+  </section>
+  <section aria-labelledby="method-title"><h2 id="method-title">回测方法</h2><dl id="method" class="method"></dl></section>
+  <section aria-labelledby="summary-title">
+    <h2 id="summary-title">背离后的相对表现</h2>
+    <table class="overview"><thead id="summary-head"></thead><tbody id="summary-body"></tbody></table>
+  </section>
+  <div class="toolbar" aria-label="收益统计设置">
+    <div role="group" aria-label="收益统计方式">
+      <button type="button" data-stat="mean" aria-pressed="true">平均值</button>
+      <button type="button" data-stat="median" aria-pressed="false">中位数</button>
+    </div>
+    <p id="selection" role="status" class="muted"></p>
+  </div>
+  <div id="panels"></div>
+</main>
+<script type="application/json" id="report-data">@@REPORT_DATA@@</script>
+<script>
+const data=JSON.parse(document.getElementById('report-data').textContent);
+const states=data.states,windows=data.windows;
+const colors={upDown:'var(--up)',downUp:'var(--down)',neutral:'var(--neutral)',global:'var(--global)'};
+const formatter=new Intl.NumberFormat('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2,signDisplay:'exceptZero'});
+const percent=n=>n===null||n===undefined?'—':formatter.format(n);
+const get=id=>document.getElementById(id);
+const make=(tag,text,cls)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;};
+const svg=(tag,attrs,text)=>{const el=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [key,val] of Object.entries(attrs))el.setAttribute(key,val);if(text!==undefined)el.textContent=text;return el;};
+let statistic='mean',sector=data.industries.includes('通信')?'通信':data.industries[0],state='downUp',days=windows.includes(10)?10:windows[0];
+get('title').textContent=data.title;
+get('coverage').textContent='回测区间 '+data.dates.join(' 至 ')+' · '+data.sample_range;
+for(const [label,body] of data.method){const el=make('div');el.append(make('dt',label),make('dd',body));get('method').append(el);}
+const summaryHeader=make('tr');for(const title of ['比较',data.labels.upDown,data.labels.downUp,'历史样本中的倾向']){
+  const header=make('th',title);header.scope='col';summaryHeader.append(header);
+}
+get('summary-head').append(summaryHeader);
+for(const item of data.summary){
+  const row=make('tr');const th=make('th',item.label);th.scope='row';row.append(th);
+  for(const key of ['upDown','downUp']){
+    const td=make('td');for(const [period,leader] of item[key])td.append(make('div',period+' · '+leader,'period'));row.append(td);
+  }
+  row.append(make('td',item.narrative));get('summary-body').append(row);
+}
+function info(view){return view.id==='industry'?{...view,left:sector,right:'中证全指'}:view;}
+function rowFor(view,st,window){return data.panels[st][String(window)][view.id==='industry'?sector:view.id]||[];}
+function updateSelection(){
+  get('selection').textContent='已选 '+data.labels[state]+' · '+days+' 日窗口';
+  for(const item of document.querySelectorAll('.heat')){
+    item.setAttribute('aria-pressed',item.dataset.state===state&&Number(item.dataset.days)===days?'true':'false');
+  }
+}
+function metricTable(view,metric,index){
+  const box=make('section',undefined,'grid-item');const heading=make('h3',metric);box.append(heading);
+  const table=make('table',undefined,'matrix');table.setAttribute('aria-label',metric);
+  const thead=make('thead'),hr=make('tr');
+  for(const label of ['窗口',...states.map(st=>data.short_labels[st])]){const th=make('th',label);th.scope='col';hr.append(th);}
+  thead.append(hr);table.append(thead);
+  const body=make('tbody');
+  const values=windows.flatMap(window=>states.map(st=>rowFor(view,st,window)[index])).filter(Number.isFinite);
+  const bound=Math.max(.01,...values.map(Math.abs));
+  for(const window of windows){
+    const tr=make('tr'),th=make('th',window+' 日');th.scope='row';tr.append(th);
+    for(const st of states){
+      const td=make('td'),row=rowFor(view,st,window),n=row[index],unit=index%3===2?' 个百分点':'%';
+      const cell=make('button',percent(n),'heat');cell.type='button';cell.dataset.state=st;cell.dataset.days=window;
+      cell.style.background=Number.isFinite(n)&&n!==0?
+        'color-mix(in srgb,'+(n>0?'var(--red)':'var(--blue)')+' '+(12+54*Math.abs(n)/bound)+'%,var(--gray))':'var(--gray)';
+      cell.title=data.labels[st]+' · '+window+' 日 · '+(Number.isFinite(n)?percent(n)+unit:'无可用值')+' · 配对样本 '+(row[6]||0);
+      cell.setAttribute('aria-label',cell.title);
+      cell.addEventListener('click',()=>{state=st;days=window;updateSelection();});
+      td.append(cell);tr.append(td);
+    }
+    body.append(tr);
+  }
+  table.append(body);box.append(table);return box;
+}
+function plotMeans(view){
+  const figure=make('figure',undefined,'grid-item plot');
+  const title=make('h3','平均收益差（百分点）');figure.append(title);
+  const width=430,height=134,left=46,right=408,top=10,bottom=104;
+  const series=states.map(st=>windows.map(window=>rowFor(view,st,window)[2]));
+  const all=series.flat().filter(Number.isFinite);
+  if(!all.length){figure.append(make('p','样本不足','muted'));return figure;}
+  const max=Math.max(.1,...all),min=Math.min(-.1,...all);
+  const x=i=>left+(right-left)*(i/Math.max(1,windows.length-1));
+  const y=n=>bottom-(bottom-top)*(n-min)/(max-min);
+  const chart=svg('svg',{viewBox:'0 0 '+width+' '+height,role:'img','aria-label':view.label+'各市场状态的平均收益差'});
+  chart.append(svg('line',{x1:left,x2:right,y1:y(0),y2:y(0),class:'grid'}));
+  for(const value of [min,0,max])chart.append(svg('text',{x:left-5,y:y(value)+4,'text-anchor':'end'},percent(value)));
+  windows.forEach((w,i)=>chart.append(svg('text',{x:x(i),y:height-8,'text-anchor':'middle'},w+'日')));
+  series.forEach((points,j)=>{
+    let prev=false,d='';
+    points.forEach((n,i)=>{
+      if(!Number.isFinite(n)){prev=false;return;}
+      d+=(prev?'L':'M')+x(i)+' '+y(n)+' ';prev=true;
+    });
+    chart.append(svg('path',{d,stroke:colors[states[j]]}));
+    points.forEach((n,i)=>{
+      if(!Number.isFinite(n))return;
+      const circle=svg('circle',{cx:x(i),cy:y(n),r:2.75,fill:colors[states[j]]});
+      circle.append(svg('title',{},data.labels[states[j]]+' '+windows[i]+' 日 '+percent(n)+' 个百分点'));
+      chart.append(circle);
+    });
+  });
+  const legend=make('figcaption',undefined,'legend');for(const st of states){
+    const label=make('span'),key=make('span',undefined,'key');key.style.background=colors[st];label.append(key,document.createTextNode(data.labels[st]));legend.append(label);
+  }
+  figure.append(chart,legend);return figure;
+}
+const panelBodies=new Map();
+get('panels').style.display='grid';get('panels').style.gap='30px';
+for(const view of data.views){
+  const section=make('section',undefined,'metric-panel'),bar=make('div',undefined,'asset-title');
+  const title=make('h2',view.label);bar.append(title);
+  if(view.id==='industry'){
+    const label=make('label','行业 '),select=make('select');for(const item of data.industries){
+      const option=make('option',item);option.value=item;select.append(option);
+    }
+    select.value=sector;select.addEventListener('change',()=>{sector=select.value;draw(view);updateSelection();});
+    label.append(select);bar.append(label);
+  }
+  const mats=make('div',undefined,'matrix-wrap'),plot=make('div');
+  section.append(bar,mats,plot);get('panels').append(section);panelBodies.set(view.id,{mats,plot});
+}
+function draw(view){
+  const {mats,plot}=panelBodies.get(view.id),current=info(view),offset=statistic==='mean'?0:3;
+  const desc=statistic==='mean'?'均值':'中位数';
+  const titles=[current.left+'收益'+desc+'（%）',current.right+'收益'+desc+'（%）','收益差'+desc+'（百分点）'];
+  mats.replaceChildren(...titles.map((title,i)=>metricTable(view,title,i+offset)));
+  plot.replaceChildren(plotMeans(view));
+}
+for(const button of document.querySelectorAll('[data-stat]')){
+  button.addEventListener('click',()=>{
+    statistic=button.dataset.stat;
+    for(const control of document.querySelectorAll('[data-stat]'))control.setAttribute('aria-pressed',String(control.dataset.stat===statistic));
+    data.views.forEach(draw);updateSelection();
+  });
+}
+data.views.forEach(draw);updateSelection();
+</script>
+</body>
+</html>

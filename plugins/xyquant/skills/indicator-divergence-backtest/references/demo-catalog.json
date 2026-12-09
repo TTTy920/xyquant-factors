@@ -1,0 +1,41 @@
+{
+  "data_version": "2026-12-07-sample",
+  "indicators": [
+    {
+      "id": "financing",
+      "name": "融资余额",
+      "frequency": "daily",
+      "aggregation": "last",
+      "unit": "元",
+      "path": "indicators.csv",
+      "description": "按下一交易日开盘可用的旧样例口径"
+    },
+    {
+      "id": "turnover",
+      "name": "沪深成交额",
+      "frequency": "daily",
+      "aggregation": "sum",
+      "unit": "元",
+      "path": "indicators.csv",
+      "description": "上证综指与深证综指成交额之和"
+    },
+    {
+      "id": "turnover_sh",
+      "name": "上证综指成交额",
+      "frequency": "daily",
+      "aggregation": "sum",
+      "unit": "元",
+      "path": "indicators.csv",
+      "description": "中证指数公司上证综指成交额"
+    },
+    {
+      "id": "turnover_sz",
+      "name": "深证综指成交额",
+      "frequency": "daily",
+      "aggregation": "sum",
+      "unit": "元",
+      "path": "indicators.csv",
+      "description": "国证指数公司深证综指成交额"
+    }
+  ]
+}
