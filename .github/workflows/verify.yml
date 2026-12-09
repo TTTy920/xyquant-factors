@@ -24,9 +24,11 @@ jobs:
       - name: Install industry capital flow runtime
         run: npm ci --prefix plugins/xyquant/skills/a-share-industry-capital-flow-monitor/original --ignore-scripts --no-audit --no-fund
       - name: Install business skill runtime
-        run: python -m pip install -r plugins/xyquant/skills/factor-rankic/requirements.txt -r plugins/xyquant/skills/factor-synthesis/requirements.txt -r plugins/xyquant/skills/portfolio-attribution/requirements.txt -r plugins/xyquant/skills/stock-holding-diagnosis/requirements.txt -r plugins/xyquant/skills/ipo-return-calculator/requirements.txt -r plugins/xyquant/shared/futures/requirements.txt -r plugins/xyquant/skills/etf-index-allocation-research/requirements.txt -r plugins/xyquant/skills/active-equity-fund-visuals/requirements.txt -r plugins/xyquant/skills/indicator-divergence-backtest/requirements.txt
+        run: python -m pip install -r plugins/xyquant/skills/factor-rankic/requirements.txt -r plugins/xyquant/skills/factor-synthesis/requirements.txt -r plugins/xyquant/skills/portfolio-attribution/requirements.txt -r plugins/xyquant/skills/stock-holding-diagnosis/requirements.txt -r plugins/xyquant/skills/ipo-return-calculator/requirements.txt -r plugins/xyquant/shared/futures/requirements.txt -r plugins/xyquant/skills/etf-index-allocation-research/requirements.txt -r plugins/xyquant/skills/active-equity-fund-visuals/requirements.txt -r plugins/xyquant/skills/indicator-divergence-backtest/requirements.txt -r plugins/xyquant/skills/industry-rotation-backtest/requirements.txt
       - name: Verify plugin and local workflows
         run: python -B -m unittest discover -s tests
+      - name: Verify original industry rotation workflows
+        run: python -X utf8 -B -m unittest discover -s plugins/xyquant/skills/industry-rotation-backtest/tests
       - name: Verify attribution workflows
         run: python -B -m unittest discover -s plugins/xyquant/skills/portfolio-attribution/tests
       - name: Build portable package

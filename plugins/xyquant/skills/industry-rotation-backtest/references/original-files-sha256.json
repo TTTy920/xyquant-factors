@@ -1,0 +1,61 @@
+{
+  "archive_sha256": "2dce7adf95a93f5c2951cb4709be3c076c133eb81656695edaeec04d4830b7d3",
+  "files": {
+    "agents/openai.yaml": "7bd6d65c2f53be76d84df28abe24f4c3398aec2f6c9802364b21193f09207d00",
+    "examples/model-50-50.json": "16383e420b89c4fbf2109dd1c30b1364a72bf252a15896188840a389b4de4882",
+    "examples/model-client-mixed.json": "420210ef4130bd13b23179b5a9de0933385a71d41154dbf5913a3d73516bb40c",
+    "examples/model-user-universe.json": "53688aa1a252d37fc8981d48208b7422e67a257f96434f610ef5b2ffc94550ab",
+    "examples/model-workbook.json": "6978d5ef490f8d1386685d8b34651e4df87893002e6ea5a13ea9c90410a2a6b1",
+    "examples/source-cloud.json": "5ab56dc90f1d1fb1b9900c98aa680cbae3650e4bae5a52ed2ad28b009fe224e6",
+    "examples/source-local.json": "f0d7052904b0963f80d7334faa9314db23c171e17d15099a97f27c4cf6cab3d2",
+    "references/answer-standard.md": "4457eca41a734a897e9c7f97a5db69c1b54144a72abf5e1707c1b37fd6f52372",
+    "references/client-intake.md": "e33e553f6bccad0caf3e95df76029848d1f4d955f31e786bc03ab2e5982d2856",
+    "references/data-contract.md": "a738829d2a0b78b83270941026a1249c3aeaa5772132b15ab4e3f0b4f6d413ff",
+    "references/deployment.md": "91fc51ed62dc03fdfdc7812579721feb71c32c2ce5f41cab999af2f4cef129ac",
+    "references/factor-testing.md": "6173711a76d3569a9224a6012c2e25c9b4258bf828f33e5b4c8cba2e685c64d6",
+    "references/model-methodology.md": "7ba26be67194bf1b6bd873268c209b8c14c735bfbb6723f61c5df9f8577abfae",
+    "references/report-index.md": "adf4dfdd61e5da8c32952ec8674330c8f661e1c141a44bacab6c31a1644bd722",
+    "references/research-fundamental-flow.md": "d9e4d8d83055b9aae5a02390be2c7bcff6a18fa5e8454fc856fb5a0b6e697c85",
+    "references/research-technical.md": "7f5c3e6b1f3ca4ea381aeddb9f8a508883d414e92c39a48651e937377e47cdf8",
+    "references/response-guide.md": "e31e559349646891dd5990ef8c768ceca4e4ae1e8b9b7630fbb08bba80c36984",
+    "requirements.txt": "3ce60cdd0250b25e84b36e07b0ecdd95ccdddf51415b84056c4f148e0a702e93",
+    "scripts/rotation.py": "5ea51fb1d3a3e16e4a2140f8fbdfdfb52b76f206b4b5773caa11d98336b84dc9",
+    "scripts/rotation_backtest.py": "d6533bb6bcca729a4ef70fcf7e040fd732e3abf04fdd4194f7cdf90d6849b949",
+    "scripts/rotation_charts.py": "e1b1b534b12803f6653b621b84de8501b0478c06b2ac06409a504c021221223b",
+    "scripts/rotation_data.py": "706370c6e9db81172ec7ce806fc25c737843c44844dd77d5028520e76891caec",
+    "scripts/rotation_evaluation.py": "b9559d0a4c015e0c4b85b99d48c2bb25d3e9632d7a537a5fb6c8a37a2662beda",
+    "scripts/rotation_factor_report.py": "b8d337f013a89b8024d827ef67660129dd403d5c193672c428de1420f55d650b",
+    "scripts/rotation_report.py": "3232a773b3a3e9b72b99e441821872e0d87e87da88b7718f0332c04faec43799",
+    "scripts/rotation_report_charts.py": "26ca82b38eff409abc231c2ddd6774f912f3aecd5b992caa0879a09e9b84b86e",
+    "scripts/rotation_source.py": "bea0cd4c489b1547c1d338c0251e477828e726a2413bc0178f5eb8dcee7aa809",
+    "scripts/rotation_study.py": "dfa574b82256c310860b8b39fc69e508d5d4ae1052745e25aab540acc083ccf3",
+    "scripts/rotation_universe.py": "e69a7ec8e9dd81d9d4c94532155d8fee7e1895c5d7930a459686dcada14aa010",
+    "SKILL.md": "795255fad159ffae1fac406bf0a3d58443353553a5ac1f33d07404eb639a7376",
+    "tests/test_backtest.py": "be94bab57d0a428b67b7823d55aeb83b20eb206d0a09f0f03654e4f9c0b5ec41",
+    "tests/test_charts.py": "0a6675ae0eaf4529406a8212a4bc0f815b7effcb81ad1b4bfed1233616d15a90",
+    "tests/test_data.py": "eec933a8e11b852fad7b4129b9872d076478f06a5213d5cc276e0518accf88b0",
+    "tests/test_evaluation.py": "837f6998490b2adfbc76b775c8134d4fd8e8991690096c670661c26947942618",
+    "tests/test_exact_rank_ties.py": "7964afb036b6015c006c32261e4fbdfaa8625e90ce5a6d947662bcab1fd799a7",
+    "tests/test_factor_report.py": "c28cdb5c3f7cb95caf78520a296419e2c2f44031c7e1133098cd26fe5ed67cc6",
+    "tests/test_full_study.py": "96d1e50f0356489741066687cc02556815115d8d0399683a99eb85196baa000d",
+    "tests/test_monthly_metrics.py": "c7b28f3c03b67cc6f27f23b305b51523bec8845aa02ab0be60391f942054a309",
+    "tests/test_quantile_backtest.py": "025fcf73e75da2e11c5af2f7486421f54322bbe7f6f74501381bf01cbeb0448d",
+    "tests/test_report_delivery.py": "0b7d750f1b15e3b1a6b445b4fc489450476782eb9e5c0129f51c11a2857c7a95",
+    "tests/test_source_cli.py": "330db8e64f4eb7dd3c7c2bda9e037f758b8fe170ebecda2eea6f31af4a5e9931",
+    "tests/test_universe_cli.py": "761b797b7b45ebd8f5122752775b8c7917546076005d53bf45f7956596dc01ca",
+    "tests/test_universe_data.py": "bfe00c8cf647afd23b17ec30530c337dc8f50d68b00ed552668d1b3d34122459",
+    "tests/test_universe_engine.py": "9b1793f60a1ff1d3a6251f31d56a8b77dacc33243e2f78f9da5967511f888597"
+  },
+  "data_access_changes": {
+    "SKILL.md": [
+      {
+        "old": "以用户配置的 `资产配置-行业轮动.xlsx` 为兴证金工策略唯一量化数据源。用户因子可作为独立策略或混合策略的补充输入。使用本 Skill 内的 Python 脚本读取、校验和计算，不依赖作者电脑的路径、原 Notebook、额外因子库或既有 MCP。",
+        "new": "以 `资产配置-行业轮动.xlsx` 为兴证金工策略唯一量化数据源。默认通过 XYQuant MCP 获取授权的原始工作簿，也可使用用户明确指定或已配置的同结构本地文件/HTTPS 数据源。用户因子可作为独立策略或混合策略的补充输入。使用本 Skill 内的 Python 脚本读取、校验和计算，不依赖作者电脑的路径、原 Notebook 或额外因子库。"
+      },
+      {
+        "old": "2. 从本次明确指定的数据源、已配置数据源或 `ROTATION_SOURCE` 取得本地文件/HTTPS 地址。读取方式、认证和迁移见 [deployment.md](references/deployment.md)。未配置时只询问读取地址或连接方式，不假定某台电脑存在原始工作区。",
+        "new": "2. 用户明确指定或已配置数据源（包括 `ROTATION_SOURCE`）时，按 [deployment.md](references/deployment.md) 读取；否则按 [mcp-data.md](references/mcp-data.md) 从 XYQuant MCP 获取当前授权工作簿，并将返回的本地路径传给原入口的 `--source`。不要询问服务器目录或使用开发者账号、SSH、其他项目的缓存代替用户授权。"
+      }
+    ]
+  }
+}

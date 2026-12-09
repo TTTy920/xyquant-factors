@@ -1,0 +1,15 @@
+{
+  "mode": "custom",
+  "start": "2026-01-01",
+  "end": "2026-11-30",
+  "factors": [
+    {"source": "client", "field": "用户景气因子", "direction": "higher", "weight": 0.5},
+    {"source": "builtin", "field": "技术面排名", "direction": "lower", "weight": 0.5}
+  ],
+  "top_n": 3,
+  "allocation": {"method": "equal"},
+  "rebalance": "monthly",
+  "missing_policy": "error",
+  "fee_bps": 0,
+  "include_comprehensive": false
+}

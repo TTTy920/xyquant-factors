@@ -1,0 +1,6 @@
+{
+  "source": "https://example.com/data/rotation.xlsx",
+  "headers_env": {
+    "Authorization": "ROTATION_AUTHORIZATION"
+  }
+}

@@ -1,0 +1,6 @@
+interface:
+  display_name: "行业轮动回测"
+  short_description: "查询团队行业观点与持仓，回测申万或中信一二级用户因子及自定义组合"
+  default_prompt: "使用 $industry-rotation-backtest 查询行业轮动观点，或按我指定的因子和组合规则进行回测。解释入选原因时，每个行业用一两句给出核心经济逻辑，不堆砌排名。"
+policy:
+  allow_implicit_invocation: true

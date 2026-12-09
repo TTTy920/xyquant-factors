@@ -54,6 +54,8 @@ A 类网下打新测算使用 [ipo-return-calculator](plugins/xyquant/skills/ipo
 
 行业资金观察使用 [a-share-industry-capital-flow-monitor](plugins/xyquant/skills/a-share-industry-capital-flow-monitor/SKILL.md)：通过 `query_market_observation(dataset="capital_flow_monitor")` 读取无损原始 JSON，在本地运行行业资金面板、融资复盘、行业历史和股票样本五类功能。交互 HTML、Excel 及计算沿用随附代码。Python 3.10+、Node.js 22.12+，首次在技能 `original/` 下执行 `npm ci --ignore-scripts --no-audit --no-fund`。基础输入在 `xyquant-data/inputs/industry-capital-flow/` 复用，按文件校验及更新；服务器不为该入口创建临时压缩包或计算任务。
 
+行业轮动研究使用 [industry-rotation-backtest](plugins/xyquant/skills/industry-rotation-backtest/SKILL.md)：通过 `query_strategy_research(dataset="industry_rotation", metric="catalog"/"files")` 读取授权的原始工作簿，在本地查询行业观点、排名与持仓并执行策略或用户因子回测。支持申万与中信一二级行情，团队内置因子属于申万一级；其他体系使用用户提供的同体系因子。计算、图表及 HTML、真实 Excel 和对话交付沿用随附原版。Python 3.10+，依赖见技能 `requirements.txt`；工作簿在 `xyquant-data/inputs/industry-rotation/` 校验复用，服务器不为该入口创建临时包或计算任务。
+
 ## 基础数据与本地目录
 
 指标背离有效性观察与回测使用 [indicator-divergence-backtest](plugins/xyquant/skills/indicator-divergence-backtest/SKILL.md)：读取用户两份CSV／Excel或同表两列指标，支持日、周、月及混合频率、可用时间与披露滞后，按指定均线和区间回测股债、大小盘、价值成长与31个行业，交付交互HTML、Excel底稿和结果JSON。行情通过 `query_market_observation(dataset="financing_turnover_divergence")` 获取，计算和报告生成在本地完成；融资余额与沪深成交额保留为内置演示。需要 Python 3.11+，依赖见技能内 `requirements.txt`。按日期查询直接返回原始值；完整回测通过同一工具的 `metric="download"` 获取五份CSV，服务器共享缓存固定一小时。本地输入保存在 `xyquant-data/inputs/divergence/current/`，格式转换只在同目录准备内置指标和版本信息，更新覆盖，临时下载文件完成后清理。
@@ -66,7 +68,7 @@ RankIC 基础数据通过 `query_rankic_data` 下载；归因基础数据通过 
 
 通用因子下载保存在 `downloads/factors/`；四个业务 Skill 使用自己的 `xyquant-data/mcp-cache/` 缓存。客户端应按对应 Skill 的接收命令保存下载任务。
 
-当前插件加载 `xyquant-login`、`factor-download`、`portfolio-attribution`、`factor-rankic`、`stock-holding-diagnosis`、`factor-synthesis`、`futures-member-diagnosis`、`futures-strategy-comparison`、`equity-basis-analysis`、`equity-relative-value`、`ipo-return-calculator`、`cross-asset-market-review`、`single-asset-lppls`、`etf-index-allocation-research`、`fund-quarterly-viewpoint-analysis`、`active-equity-fund-visuals` 、`indicator-divergence-backtest` 和 `a-share-industry-capital-flow-monitor`。
+当前插件加载 `xyquant-login`、`factor-download`、`portfolio-attribution`、`factor-rankic`、`stock-holding-diagnosis`、`factor-synthesis`、`futures-member-diagnosis`、`futures-strategy-comparison`、`equity-basis-analysis`、`equity-relative-value`、`ipo-return-calculator`、`cross-asset-market-review`、`single-asset-lppls`、`etf-index-allocation-research`、`fund-quarterly-viewpoint-analysis`、`active-equity-fund-visuals` 、`indicator-divergence-backtest`、`a-share-industry-capital-flow-monitor` 和 `industry-rotation-backtest`。
 
 通用因子保留目录、预览和导出四个工具，`get_export` 增加可选的文件下载凭据；策略与团队介绍统一使用 `query_strategy_research`，市场信号继续使用 `query_market_signals`。科技策略知识及策略个股因子值接口开发阶段暂不开放。
 
