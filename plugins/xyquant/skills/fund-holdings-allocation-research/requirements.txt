@@ -1,0 +1,5 @@
+numpy>=1.26
+pandas>=2.1
+pyarrow>=16
+openpyxl>=3.1
+matplotlib>=3.8

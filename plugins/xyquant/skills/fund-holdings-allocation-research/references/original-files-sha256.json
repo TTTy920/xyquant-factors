@@ -1,0 +1,23 @@
+{
+  "files": {
+    "SKILL.md": "1eede3f2c952c28ca228b7329ce14458c74248f13761c7cda5402d3a4ef938b6",
+    "requirements.txt": "9de7222cdf537fa3765f263b30570c7caea1f5ce6c0faf2f3e971c99f0f2a0ad",
+    "agents/openai.yaml": "c5aed32226a1ca91a8bea631da3b13f2b181913e17de362109fad036817f9e4b",
+    "references/client-prompt-guide.md": "992eac001921ee479b9cf08bce156fec91a02a208cfa0310a1382899935434ae",
+    "references/report-template.md": "16165f12b9f22959a811e243f2d0f1e1ae6beea95885dfade36abf171e5de102",
+    "references/local-run.md": "ef816c3aa3914dfc31b672494a192517d8ec7483cfc859f94a6b37b4ca8d8394",
+    "scripts/analyze.py": "5359785ddde3aa03b076cc79669e6b9aea7224cee4edb993ad1334f84f8cf2e3",
+    "scripts/fund_data.py": "7c3555c3762a8bd8e5706a7c78a87e0803ab3e1941151384c108d2c6ce3b5b43",
+    "scripts/benchmarks.py": "d20712132e87ac7ccf09431b2a703a4147b56db18222d9440cb80643d74ef662",
+    "scripts/allocation.py": "16b9e01faa72d44331321bcb4ed558974a92acf905654c53c79f0d78e9f508b8",
+    "scripts/plots.py": "3f2aa39d891ba46cd0de19d7f68319c08c475d2f28b632317d359c923191ac96"
+  },
+  "approved_changes": {
+    "SKILL.md": [
+      {
+        "old": "用用户授权的披露数据分析基金股票配置。首次执行时读[取数与本地运行](references/local-run.md)，通过 `scripts/analyze.py` 取披露记录、计算和绘图。",
+        "new": "用用户授权的披露数据分析基金股票配置。默认先读 [XYQuant取数](references/mcp-data.md)，通过 `scripts/mcp_analyze.py` 按需查询基金及指数数据，再运行随附原版分析和绘图。用户明确指定本地数据配置时，按 [取数与本地运行](references/local-run.md) 使用原版 `scripts/analyze.py`。"
+      }
+    ]
+  }
+}

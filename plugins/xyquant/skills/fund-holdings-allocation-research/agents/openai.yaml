@@ -1,0 +1,4 @@
+interface:
+  display_name: "基金持仓与行业超低配分析"
+  short_description: "供机构买方查询基金披露持仓、按申万一级比较行业超低配及跨期变化"
+  default_prompt: "使用 $fund-holdings-allocation-research 查看景顺长城沪深300增强 C 最新完整持仓相对沪深300的行业超低配，并解释较上期的变化。"

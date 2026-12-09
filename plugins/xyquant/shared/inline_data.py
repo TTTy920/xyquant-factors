@@ -18,6 +18,7 @@ from xyquant_data import data_path
 from xyquant_download import DownloadError, file_lock as _file_lock
 
 TOOLS = {'query_futures_data': ('futures', 'futures'),
+         'query_fund_holdings_data': ('fund-holdings', 'fund-holdings'),
          'query_index_allocation_data': ('index-allocation', 'index'),
          'query_active_equity_data': ('active-equity', 'active-equity')}
 TTL = 3600
@@ -73,7 +74,7 @@ class Reader:
     def __init__(self, project, tool):
         self.project, self.tool = Path(project), tool
         kind, self.prefix = TOOLS[tool]
-        self.max_rows = 1000 if tool == 'query_active_equity_data' else 200
+        self.max_rows = 1000 if tool in {'query_active_equity_data','query_fund_holdings_data'} else 200
         self.parts = ('inputs', kind, 'queries')
         self.root = data_path(self.project, self.parts, create=True)
         self.lock = self.root/'.inline.lock'
