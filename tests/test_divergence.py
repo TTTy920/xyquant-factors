@@ -105,7 +105,7 @@ class DivergenceTests(unittest.TestCase):
                 names=z.namelist();z.extractall(tmp)
             packaged=Path(tmp)/'xyquant/skills/indicator-divergence-backtest'
             for name in ('run_backtest.py','transfer.py','prepare_inputs.py'):
-                result=subprocess.run([sys.executable,'-B',str(packaged/'scripts'/name),'--help'],capture_output=True,text=True,timeout=30)
+                result=subprocess.run([sys.executable,'-X','utf8','-B',str(packaged/'scripts'/name),'--help'],capture_output=True,text=True,encoding='utf-8',timeout=30)
                 self.assertEqual(result.returncode,0,result.stderr);self.assertIn('usage:',result.stdout)
             self.assertFalse(any('/indicator-divergence-backtest/' in n and n.endswith(('.csv','snapshot.json','.xlsx')) for n in names))
 

@@ -16,7 +16,7 @@
 4. 将完整 ready JSON 通过不回显的 stdin 交给下载器：
 
    ```text
-   python <技能目录>/scripts/transfer.py save --project <已有项目绝对路径> --job <任务ID>
+   python -X utf8 "<技能目录>/scripts/transfer.py" save --project "<已有项目绝对路径>" --job <任务ID>
    ```
 
    不将票据写入命令行参数、聊天、日志或文件。支持单次本地回环交接的宿主可用 `receive --project ... --job ...`；沿用插件的 [交接协议](../../stock-holding-diagnosis/references/host-transfer.md)，启动命令改为本技能的 `transfer.py receive`，不带 `--kind`。等待下载器实际成功，HTTP 202 只表示接受了交接。
@@ -24,8 +24,8 @@
 6. 对下载或复用的目录运行格式转换，然后把同一个目录传给原程序：
 
    ```text
-   python "<技能目录>/scripts/prepare_inputs.py" --data-dir "<输入目录>"
-   python "<技能目录>/scripts/run_backtest.py" run --data-dir "<输入目录>" --a-file "<指标A文件>" --a-frequency daily --b-file "<指标B文件>" --b-frequency daily --output-dir "<输出目录>"
+   python -X utf8 "<技能目录>/scripts/prepare_inputs.py" --data-dir "<输入目录>"
+   python -X utf8 "<技能目录>/scripts/run_backtest.py" run --data-dir "<输入目录>" --a-file "<指标A文件>" --a-frequency daily --b-file "<指标B文件>" --b-frequency daily --output-dir "<输出目录>"
    ```
 
    上例要求指标文件自带可用时间；列映射、频率及滞后参数按 [数据接入与口径](data-and-method.md) 设置。用户明确要看内置示例时，省略两项文件参数，使用 `--a-id financing --b-id turnover`。计算、图表和Excel均在本地执行。

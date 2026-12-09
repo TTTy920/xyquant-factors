@@ -17,13 +17,13 @@
 两份标准 CSV 的命令如下。示例文件应提供可用时间列；无此列时按上述规则指定滞后假设。
 
 ```sh
-python "<技能目录>/scripts/run_backtest.py" run --data-dir "<输入目录>" --a-file "<指标A.csv>" --a-frequency daily --a-name 融资余额 --b-file "<指标B.csv>" --b-frequency daily --b-name 上证综指成交额 --b-aggregation sum --output-dir "<输出目录>"
+python -X utf8 "<技能目录>/scripts/run_backtest.py" run --data-dir "<输入目录>" --a-file "<指标A.csv>" --a-frequency daily --a-name 融资余额 --b-file "<指标B.csv>" --b-frequency daily --b-name 上证综指成交额 --b-aggregation sum --output-dir "<输出目录>"
 ```
 
 对带有两个指标列的同一张 Excel 表，可使用下面的方式。示例假定两列数值均在观察当日可用。
 
 ```sh
-python "<技能目录>/scripts/run_backtest.py" run --data-dir "<输入目录>" --a-file "<我的指标.xlsx>" --a-sheet 指标 --a-date-column 日期 --a-value-column 指标甲 --a-frequency daily --a-lag-days 0 --b-file "<我的指标.xlsx>" --b-sheet 指标 --b-date-column 日期 --b-value-column 指标乙 --b-frequency daily --b-lag-days 0 --output-dir "<输出目录>"
+python -X utf8 "<技能目录>/scripts/run_backtest.py" run --data-dir "<输入目录>" --a-file "<我的指标.xlsx>" --a-sheet 指标 --a-date-column 日期 --a-value-column 指标甲 --a-frequency daily --a-lag-days 0 --b-file "<我的指标.xlsx>" --b-sheet 指标 --b-date-column 日期 --b-value-column 指标乙 --b-frequency daily --b-lag-days 0 --output-dir "<输出目录>"
 ```
 
 观测期与可用时间均按北京时间处理。缺失值可以保留为空，零值和负值按真实数值处理。指标原始文件只用于生成当次回测所需的输入。临时标准化文件在运行后自动清理，上传回测可直接使用只有行情文件的本地目录。
