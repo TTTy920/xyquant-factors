@@ -1,0 +1,16 @@
+{
+  "capital-flows.mjs": "a29bb9dd562c9a218a25a718c0a866d8692cd2606bd2d2cb5a1e2ded6acfb69b",
+  "dashboard/panel-app.mjs": "6132ad9e71dfde4fac66454d8a29735426548054f0331cd81776930a1b7313e5",
+  "dashboard/sector-analysis.mjs": "2b01dea9ae19436784b237da85f8aaf98290757a1dd4bf959c44703f9592d60d",
+  "dashboard/sector-capital.html": "f2271a3b77e399fa509e707b38d4e277e52566bfcc636e4814345f95ec1c6137",
+  "dashboard/sector-observation.mjs": "f67692a5f0b749cf2fd14adea2b71ee804ce834a93ba485370decb30a07f3761",
+  "dashboard/sector-workbook.mjs": "b2663119c1c634197191a0ed7a2f83c48328cebc01e228b13590fd75c1b43bb0",
+  "industry.mjs": "628a97de348ffdb294bb14e9f0ab785228ea9b9d4aa33e41eb8453fd8952956f",
+  "market.mjs": "95e65a102f2bb8754487095f2e8cac5bf98dea16975356e85628b79e68a4f0e5",
+  "package-lock.json": "876e124066266efd61fd4dbef106682d39c8dd2b63ffe6966e1f53a1fc95c185",
+  "package.json": "8457e84b252b544d16d322cb688dc56361185b0766c6bdb6bd07ddfa084e3185",
+  "review.mjs": "09822d7af8deb90687bbe79a7cd01d6331c8de1e96ddaf94a14cf997ca6d648b",
+  "sample.mjs": "6bde5e0ae27a44126d0f527f0e5d749a02b4a5b631a7969c419bf31ed8aeab8c",
+  "server.mjs": "9d3c7a1d89398f505c236e488bff345929ccaad8ee59273f50da44b29e5fb383",
+  "snapshot.mjs": "bef9d26e32067958c4d31cd26d7d31820acd77791e90f093295f7c41e03f9309"
+}

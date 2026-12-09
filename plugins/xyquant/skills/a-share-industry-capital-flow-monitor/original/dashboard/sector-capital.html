@@ -1,0 +1,840 @@
+<section id="sector-capital-panel" aria-labelledby="capital-flow-title">
+  <style>
+    #sector-capital-panel { max-inline-size: 56rem; min-inline-size: 0; margin-inline: auto; }
+    #sector-capital-panel .capital-flow-content { display: grid; gap: calc(var(--font-size-base) * 1.25); }
+    #sector-capital-panel .capital-flow-content[hidden], #sector-capital-panel .capital-analysis[hidden], #sector-capital-panel [hidden] { display: none; }
+    #sector-capital-panel .capital-heading {
+      display: grid; gap: calc(var(--font-size-base) * 0.4); margin-block-end: calc(var(--font-size-base) * 0.8);
+    }
+    #sector-capital-panel :is(.capital-controls, .capital-filter-fields) {
+      display: flex; flex-wrap: wrap; align-items: end; gap: calc(var(--font-size-base) * 0.65);
+    }
+    #sector-capital-panel .capital-industry-fields { flex: 1 1 25rem; max-inline-size: 29rem; }
+    #sector-capital-panel .capital-date-fields { flex: 1 1 17rem; max-inline-size: 19rem; }
+    #sector-capital-panel .capital-filter-fields > label { flex: 1 1 7em; min-inline-size: 0; margin: 0; }
+    #sector-capital-panel .capital-filter-fields > .capital-sector { flex-grow: 1.45; }
+    #sector-capital-panel .capital-controls :is(input, select) { box-sizing: border-box; inline-size: 100%; min-inline-size: 0; }
+    #sector-capital-panel .capital-analysis { display: grid; gap: calc(var(--font-size-base) * 0.45); align-content: start; }
+    #sector-capital-panel .capital-flow-content > .capital-analysis {
+      border-block-start: 1px solid var(--border); padding-block-start: calc(var(--font-size-base) * 0.9);
+    }
+    #sector-capital-panel .capital-overview-scroll { min-inline-size: 0; overflow-x: auto; }
+    #sector-capital-panel .capital-overview-scroll:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+    #sector-capital-panel .capital-overview { inline-size: 100%; min-inline-size: 36em; border-collapse: separate; border-spacing: 0; }
+    #sector-capital-panel .capital-overview :is(th, td) { border-block-end: 1px solid var(--border); padding: 0.5em 0.45em; text-align: end; }
+    #sector-capital-panel .capital-overview th:first-child { position: sticky; z-index: 1; inset-inline-start: 0; min-inline-size: 8em; padding-inline-start: 0; text-align: start; background: var(--background); }
+    #sector-capital-panel .capital-overview :is(th, td):last-child { padding-inline-end: 0; }
+    #sector-capital-panel .capital-overview th[scope="col"] { font-weight: 500; vertical-align: bottom; }
+    #sector-capital-panel .capital-overview th[scope="row"] { font-weight: 500; overflow-wrap: anywhere; }
+    #sector-capital-panel .capital-overview-value { white-space: nowrap; }
+    #sector-capital-panel .capital-overview-change { display: block; }
+    #sector-capital-panel .capital-contribution-table { min-inline-size: 46em; border-spacing: 2px; }
+    #sector-capital-panel .capital-contribution-table th:first-child { min-inline-size: 7em; }
+    #sector-capital-panel .capital-contribution-table :is(th:not(:first-child), td) { padding-inline: 0.35em; }
+    #sector-capital-panel .capital-contribution-table td { border: 0; }
+    #sector-capital-panel .capital-contribution-table td[data-heat] {
+      background: color-mix(in srgb, var(--heat-color) var(--heat-strength), color-mix(in srgb, var(--muted) 45%, var(--background)));
+    }
+    #sector-capital-panel [data-heat="positive"] { --heat-color: var(--red); }
+    #sector-capital-panel [data-heat="negative"] { --heat-color: var(--green); }
+    #sector-capital-panel [data-heat="level"] { --heat-color: var(--blue); }
+    #sector-capital-panel .capital-heat-key { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25em 0.8em; }
+    #sector-capital-panel .capital-heat-swatch {
+      display: inline-block; inline-size: 0.8em; block-size: 0.8em; margin-inline-end: 0.3em;
+      background: color-mix(in srgb, var(--heat-color) 33%, var(--background));
+    }
+    #sector-capital-panel .capital-heat-gradient {
+      display: inline-block; inline-size: 2.4em; block-size: 0.8em; margin-inline-end: 0.3em;
+      background: linear-gradient(to right, color-mix(in srgb, var(--muted) 45%, var(--background)),
+        color-mix(in srgb, var(--blue) 33%, color-mix(in srgb, var(--muted) 45%, var(--background))));
+    }
+    #sector-capital-panel .capital-contribution-details > div { display: grid; gap: calc(var(--font-size-base) * 0.45); margin-block-start: calc(var(--font-size-base) * 0.45); }
+    #sector-capital-panel .capital-evidence-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: calc(var(--font-size-base) * 0.35) calc(var(--font-size-base) * 0.6); }
+    #sector-capital-panel .capital-contribution-metric { display: flex; align-items: center; flex-wrap: wrap; gap: calc(var(--font-size-base) * 0.35); }
+    #sector-capital-panel .capital-compare-list { display: grid; gap: calc(var(--font-size-base) * 0.45); margin: 0; padding: 0; list-style: none; }
+    #sector-capital-panel .capital-compare-row[data-metric="financing"] { --rank-ink: var(--viz-series-1, var(--blue)); }
+    #sector-capital-panel .capital-compare-row[data-metric="super_orders"] { --rank-ink: var(--viz-series-2, var(--orange)); }
+    #sector-capital-panel .capital-compare-row[data-metric="dragon_tiger"] { --rank-ink: var(--viz-series-3, var(--green)); }
+    #sector-capital-panel .capital-contribution-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: calc(var(--font-size-base) * 0.4); }
+    #sector-capital-panel .capital-contribution-row > :first-child { justify-self: start; min-width: 0; }
+    #sector-capital-panel .capital-contribution-row > :nth-child(2) { text-align: end; }
+    #sector-capital-panel .capital-signed-track { position: relative; grid-column: 1 / -1; height: 6px; margin-top: 2px; background: var(--muted); }
+    #sector-capital-panel .capital-signed-track::after { content: ''; position: absolute; inset-block: 0; inset-inline-start: 50%; width: 1px; background: var(--muted-foreground); }
+    #sector-capital-panel .capital-signed-mark { display: block; position: absolute; height: 100%; background: var(--rank-ink); }
+    #sector-capital-panel .capital-signed-mark[data-sign="negative"] { opacity: 0.65; }
+    #sector-capital-panel .capital-plot { display: block; inline-size: 100%; block-size: auto; --series-ink: var(--viz-series-1, var(--blue)); --history-ink: var(--viz-series-2, var(--green)); }
+    #sector-capital-panel .capital-gridline { stroke: var(--border); stroke-width: 1; pointer-events: none; }
+    #sector-capital-panel .capital-zero { stroke: var(--muted-foreground); stroke-opacity: 0.65; }
+    #sector-capital-panel .capital-tick { fill: var(--muted-foreground); pointer-events: none; }
+    #sector-capital-panel .capital-line { fill: none; stroke: var(--series-ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+    #sector-capital-panel .capital-point { fill: var(--series-ink); pointer-events: none; }
+    #sector-capital-panel .capital-history-line { fill: none; stroke: var(--history-ink); stroke-width: 2; stroke-dasharray: 5 3; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+    #sector-capital-panel .capital-history-point, #sector-capital-panel .capital-history-tick { fill: var(--history-ink); pointer-events: none; }
+    #sector-capital-panel .capital-day-target { fill: transparent; pointer-events: all; }
+    #sector-capital-panel .capital-inspect { display: flex; flex-wrap: wrap; align-items: end; gap: calc(var(--font-size-base) * 0.6); }
+    #sector-capital-panel .capital-inspect > label { margin: 0; }
+    #sector-capital-panel .capital-readout {
+      display: flex; flex-wrap: wrap; align-items: baseline; margin: 0; margin-inline-start: auto;
+      gap: calc(var(--font-size-base) * 0.35) calc(var(--font-size-base) * 0.9);
+    }
+    #sector-capital-panel .capital-readout > div { display: grid; gap: calc(var(--font-size-base) * 0.2); margin: 0; }
+    #sector-capital-panel .capital-readout :is(dd, dt) { margin: 0; }
+    @media (max-width: 44rem) {
+      #sector-capital-panel .capital-controls > .capital-filter-fields { flex-basis: 100%; max-inline-size: none; }
+      #sector-capital-panel .capital-readout { flex-basis: 100%; margin-inline-start: 0; }
+    }
+  </style>
+
+  <div class="capital-heading">
+    <h1 id="capital-flow-title">__CAPITAL_FLOW_TITLE__</h1>
+    <p id="capital-flow-status" aria-live="polite" class="text-small text-muted">正在载入资金数据</p>
+  </div>
+
+  <div class="capital-flow-content" hidden>
+    <div class="capital-controls">
+      <div class="capital-filter-fields capital-industry-fields" role="group" aria-label="行业">
+        <label class="form-label">行业层级
+          <select class="form-select" id="capital-flow-level"></select>
+        </label>
+        <label class="form-label" id="capital-flow-parent-label" hidden>上级行业
+          <select class="form-select" id="capital-flow-parent"></select>
+        </label>
+        <label class="form-label capital-sector">行业
+          <select class="form-select" id="capital-flow-sector"></select>
+        </label>
+      </div>
+      <div class="capital-filter-fields capital-date-fields" role="group" aria-label="日期区间">
+        <label class="form-label">开始日期
+          <input class="form-control" id="capital-flow-start" type="date">
+        </label>
+        <label class="form-label">截止日期
+          <input class="form-control" id="capital-flow-end" type="date">
+        </label>
+      </div>
+    </div>
+    <p id="capital-flow-error" role="alert" class="text-destructive text-small" hidden></p>
+
+    <section class="capital-analysis" aria-labelledby="capital-flow-overview-heading">
+      <div class="capital-evidence-heading">
+        <h2 id="capital-flow-overview-heading">区间指标</h2>
+        <p id="capital-flow-overview-period" class="text-small text-muted tabular-nums"></p>
+      </div>
+      <div class="capital-overview-scroll" role="region" aria-label="区间指标表" tabindex="0">
+        <table class="capital-overview tabular-nums" aria-labelledby="capital-flow-overview-heading">
+          <thead><tr>
+            <th scope="col">指标</th>
+            <th scope="col">最新值</th>
+            <th scope="col">数据截止日</th>
+            <th scope="col">区间变动或合计</th>
+            <th scope="col" data-tooltip="过去 1,010 个交易日">五年分位<span class="sr-only">（过去 1,010 个交易日）</span></th>
+            <th scope="col">申万一级排名</th>
+          </tr></thead>
+          <tbody id="capital-flow-overview-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="capital-analysis" id="capital-flow-contribution-panel" aria-labelledby="capital-flow-contribution-heading">
+      <h2 id="capital-flow-contribution-heading">二级行业贡献</h2>
+      <div class="capital-analysis" id="capital-flow-child-overview">
+        <div class="capital-evidence-heading">
+          <div class="viz-row" id="capital-flow-heatmap-modes" role="group" aria-label="热力图数值口径">
+            <button type="button" class="btn" data-heatmap-mode="latest" aria-pressed="false" aria-controls="capital-flow-child-heatmap">最新值</button>
+            <button type="button" class="btn btn-primary" data-heatmap-mode="interval" aria-pressed="true" aria-controls="capital-flow-child-heatmap">区间变动或合计</button>
+            <button type="button" class="btn" data-heatmap-mode="percentile" aria-pressed="false" aria-controls="capital-flow-child-heatmap">五年分位</button>
+          </div>
+          <p class="capital-heat-key text-small text-muted" id="capital-flow-child-legend">
+            <span data-heat-legend="value">各列独立着色</span>
+            <span data-heat-legend="value"><i class="capital-heat-swatch" data-heat="positive" aria-hidden="true"></i>正值</span>
+            <span data-heat-legend="value"><i class="capital-heat-swatch" data-heat="negative" aria-hidden="true"></i>负值</span>
+            <span data-heat-legend="value"><i class="capital-heat-swatch" data-heat="level" aria-hidden="true"></i>规模与占比</span>
+            <span data-heat-legend="percentile" hidden><i class="capital-heat-gradient" aria-hidden="true"></i>分位色阶 0%–100%</span>
+          </p>
+        </div>
+        <div class="capital-overview-scroll table-responsive" role="region" aria-label="二级行业贡献热力图" tabindex="0">
+          <table class="capital-overview capital-contribution-table tabular-nums" id="capital-flow-child-heatmap" aria-labelledby="capital-flow-contribution-heading" aria-describedby="capital-flow-child-legend">
+            <thead><tr id="capital-flow-child-headings"></tr></thead>
+            <tbody id="capital-flow-child-rows"></tbody>
+          </table>
+        </div>
+      </div>
+      <details class="capital-contribution-details">
+        <summary>按累计金额查看贡献</summary>
+        <div>
+          <div class="capital-evidence-heading">
+            <p class="text-small text-muted" id="capital-flow-contribution-context"></p>
+            <label class="form-label capital-contribution-metric">指标
+              <select class="form-select" id="capital-flow-contribution-metric"></select>
+            </label>
+          </div>
+          <ul class="capital-compare-list" id="capital-flow-contributions"></ul>
+        </div>
+      </details>
+    </section>
+
+    <section class="capital-analysis" aria-labelledby="capital-flow-trend-heading">
+      <h2 id="capital-flow-trend-heading">每日走势</h2>
+      <div class="capital-inspect">
+        <label class="form-label">走势指标
+          <select class="form-select" id="capital-flow-trend-metric"></select>
+        </label>
+        <label class="form-label">查看交易日
+          <select class="form-select" id="capital-flow-day"></select>
+        </label>
+        <dl class="capital-readout tabular-nums" id="capital-flow-readout" aria-live="polite" aria-label="单日明细"></dl>
+      </div>
+      <div id="capital-flow-plots" aria-label="每日资金动向"></div>
+    </section>
+  </div>
+  <script type="application/json" id="capital-flow-data">__CAPITAL_FLOW_DATA__</script>
+  <script>
+    (() => {
+      const analyzeSectorFlows = __CAPITAL_FLOW_ANALYSIS__;
+      const root = document.getElementById('sector-capital-panel');
+      const get = id => root.querySelector(`#capital-flow-${id}`);
+      const status = get('status');
+      const content = root.querySelector('.capital-flow-content');
+      const channelDefinitions = [
+        { key: 'financing', title: '融资余额变动', short: '融资余额变动' },
+        { key: 'super_orders', title: '超大单净买入', short: '超大单净额' },
+        { key: 'dragon_tiger', title: '龙虎榜披露净买入', short: '龙虎榜净额' },
+      ];
+      const svgNS = 'http://www.w3.org/2000/svg';
+      const unit = 100000000;
+      const signed = new Intl.NumberFormat('zh-CN', {
+        minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'exceptZero',
+      });
+      const unsigned = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const wholeNumber = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0 });
+      const axisNumber = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 3 });
+      let unmount = () => {};
+
+      function textElement(tag, text, className) {
+        const element = document.createElement(tag);
+        element.textContent = text;
+        if (className) element.className = className;
+        return element;
+      }
+
+      function svgElement(tag, attributes, text) {
+        const element = document.createElementNS(svgNS, tag);
+        for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+        if (text !== undefined) element.textContent = text;
+        return element;
+      }
+
+      function number(value) {
+        if (value === undefined || value === null || value === '') return null;
+        const parsed = Number(value);
+        return Number.isFinite(parsed) ? parsed : null;
+      }
+
+      function money(value, withSign = true) {
+        return value === null ? '无数据' : `${(withSign ? signed : unsigned).format(value / unit)} 亿元`;
+      }
+
+      function formatMetricValue(type, value, isChange = false) {
+        const amount = number(value) ?? 0;
+        if (type === 'amount') return money(amount, isChange);
+        if (type === 'count') return `${wholeNumber.format(amount)} 只`;
+        const ratio = (isChange ? signed : unsigned).format(amount * 100);
+        return isChange ? `${ratio} 个百分点` : `${ratio}%`;
+      }
+
+      function roundAxis(value) {
+        if (value <= 0) return 1;
+        const magnitude = 10 ** Math.floor(Math.log10(value));
+        const scale = [1, 2, 2.5, 5, 10].find(step => step >= value / magnitude);
+        return (scale ?? 10) * magnitude;
+      }
+
+      function renderPanel(data) {
+        unmount();
+        status.classList.remove('sr-only');
+        content.hidden = true;
+        if (!Array.isArray(data?.dates) || !Array.isArray(data?.sectors) || !data.series) {
+          status.textContent = '暂未收到有效的资金数据';
+          return;
+        }
+        const dates = data.dates;
+        const sectorIndex = new Map(data.sectors.map(sector => [String(sector.code), sector]));
+        const sectors = [...sectorIndex.values()];
+        if (!dates.length || !sectors.length) {
+          status.textContent = '所选区间没有可用的行业数据';
+          return;
+        }
+
+        const earliest = dates[0];
+        const latest = dates.at(-1);
+        const levelInput = get('level');
+        const parentLabel = get('parent-label');
+        const parentInput = get('parent');
+        const sectorInput = get('sector');
+        const startInput = get('start');
+        const endInput = get('end');
+        const overviewPeriod = get('overview-period');
+        const overviewRows = get('overview-rows');
+        const contributionPanel = get('contribution-panel');
+        const childOverview = get('child-overview');
+        const childHeadings = get('child-headings');
+        const childRows = get('child-rows');
+        const heatmapModes = get('heatmap-modes');
+        const heatmapButtons = [...heatmapModes.querySelectorAll('button[data-heatmap-mode]')];
+        const heatmapLegend = get('child-legend');
+        const contributionMetric = get('contribution-metric');
+        const contributionContext = get('contribution-context');
+        const contributions = get('contributions');
+        const dayInput = get('day');
+        const trendMetric = get('trend-metric');
+        const plots = get('plots');
+        const readout = get('readout');
+        const error = get('error');
+        const lifecycle = new AbortController();
+        const eventOptions = { signal: lifecycle.signal };
+        const levels = [...new Set(sectors.map(sector => Number(sector.level)))].sort();
+        const preferred = sectorIndex.get(String(data.default_sector_code))
+          ?? sectors.find(sector => Number(sector.level) === 1 && sector.name === '电子')
+          ?? sectors.find(sector => Number(sector.level) === 1) ?? sectors[0];
+        const parents = [...new Set(sectors.filter(sector => Number(sector.level) === 2)
+          .map(sector => sector.parent_code).filter(value => value != null).map(String))];
+        const parentNames = new Map(sectors.filter(sector => sector.parent_code != null && sector.parent_name)
+          .map(sector => [String(sector.parent_code), sector.parent_name]));
+        const preset = {
+          sector: String(preferred.code),
+          start: data.default_start_date ?? earliest,
+          end: data.default_end_date ?? latest,
+        };
+        const state = {
+          ...preset, day: preset.end, trendMetric: 'balance', contributionMetric: 'financing', heatmapMode: 'interval',
+        };
+        let latestAnalysis;
+
+        const parentsOf = sector => sector.parent_code == null ? '' : String(sector.parent_code);
+        const options = (control, entries, selected) => {
+          control.replaceChildren(...entries.map(([id, label]) => new Option(label, id)));
+          control.value = selected;
+        };
+        const available = (level, parent) => sectors.filter(sector => Number(sector.level) === level
+          && (level === 1 || !parent || parentsOf(sector) === parent));
+
+        function syncIndustry(level, parent, selected) {
+          levelInput.value = String(level);
+          parentLabel.hidden = level !== 2 || parents.length === 0;
+          const validParent = parents.includes(parent) ? parent : parents[0];
+          if (!parentLabel.hidden) {
+            options(parentInput, parents.map(code => [code, sectorIndex.get(code)?.name ?? parentNames.get(code) ?? code]), validParent);
+          }
+          const choices = available(level, level === 2 ? validParent : undefined);
+          const chosen = choices.find(sector => String(sector.code) === selected) ?? choices[0];
+          if (!chosen) return;
+          state.sector = String(chosen.code);
+          options(sectorInput, choices.map(sector => [String(sector.code), sector.name]), state.sector);
+        }
+
+        function periodRecords() {
+          return dates.filter(date => date >= state.start && date <= state.end);
+        }
+
+        function activeTrendMetric() {
+          return latestAnalysis?.overview?.rows.find(row => row.key === state.trendMetric);
+        }
+
+        function historyValueText(percentile, samples) {
+          const value = `五年分位 ${formatMetricValue('ratio', percentile)}`;
+          return samples > 0 && samples < 1010 ? `${value}（${wholeNumber.format(samples)} 日样本）` : value;
+        }
+
+        function updateReadout(rows) {
+          const index = rows.indexOf(state.day);
+          const metric = activeTrendMetric();
+          readout.replaceChildren();
+          if (index < 0 || !metric) return;
+          const pair = document.createElement('div');
+          const percentile = number(metric.historicalPercentileValues?.[index]);
+          const raw = formatMetricValue(metric.type, metric.values[index]);
+          const value = percentile === null ? raw
+            : `${raw} · ${historyValueText(percentile, metric.historicalPercentileSampleDays?.[index])}`;
+          pair.append(textElement('dt', metric.label, 'sr-only'),
+            textElement('dd', value));
+          readout.append(pair);
+        }
+
+        function updateOverview(overview) {
+          const { startDate, endDate, rows = [] } = overview ?? {};
+          overviewPeriod.textContent = startDate && endDate
+            ? startDate === endDate ? startDate : `${startDate} 至 ${endDate}`
+            : '所选区间无交易日';
+          overviewRows.replaceChildren(...rows.map(({ label, type, latest, firstDate, latestDate, change, period,
+            historicalPercentile, historyDays, rank }) => {
+            const row = document.createElement('tr');
+            const heading = textElement('th', label);
+            heading.scope = 'row';
+            const latestValue = textElement('td', latest == null ? '' : formatMetricValue(type, latest), 'capital-overview-value');
+            const cutoff = textElement('td', latestDate ?? '', 'capital-overview-value');
+            const interval = document.createElement('td');
+            if (change != null && (firstDate !== startDate || latestDate !== endDate)) {
+              interval.dataset.tooltip = `变动按 ${firstDate} 至 ${latestDate} 计算`;
+            }
+            if (period == null || change == null) {
+              const value = period ?? change;
+              if (value != null) interval.append(textElement('span', formatMetricValue(type, value, period == null),
+                'capital-overview-value'));
+            } else {
+              interval.append(textElement('span', formatMetricValue(type, period), 'capital-overview-value'));
+              interval.append(textElement('span', `变动 ${formatMetricValue(type, change, true)}`,
+                'capital-overview-change text-small text-muted'));
+            }
+            const percentile = document.createElement('td');
+            if (number(historicalPercentile) !== null) {
+              percentile.textContent = formatMetricValue('ratio', historicalPercentile);
+              if (historyDays > 0 && historyDays < 1010) {
+                const sample = `实际样本 ${wholeNumber.format(historyDays)} 个交易日`;
+                percentile.dataset.tooltip = sample;
+                percentile.append(textElement('span', `（${sample}）`, 'sr-only'));
+              }
+            }
+            const position = rank?.rank == null ? '' : `${rank.tied > 1 ? '并列第' : '第'} ${rank.rank} / ${rank.count}`;
+            const rankCell = textElement('td', position, 'capital-overview-value');
+            if (position && rank.basis) {
+              rankCell.dataset.tooltip = rank.basis;
+              rankCell.append(textElement('span', `（${rank.basis}）`, 'sr-only'));
+            }
+            row.append(heading, latestValue, cutoff, interval, percentile, rankCell);
+            return row;
+          }));
+        }
+
+        function childSectorLabel(code, name) {
+          if (!sectorIndex.has(String(code))) return textElement('span', name);
+          const label = textElement('button', name, 'btn btn-ghost');
+          label.type = 'button';
+          label.dataset.sector = code;
+          label.setAttribute('aria-label', `下钻 ${name}`);
+          return label;
+        }
+
+        function updateChildOverview(children) {
+          const mode = state.heatmapMode;
+          const isInterval = mode === 'interval';
+          const isPercentile = mode === 'percentile';
+          for (const button of heatmapButtons) {
+            const active = button.dataset.heatmapMode === mode;
+            button.setAttribute('aria-pressed', String(active));
+            button.classList.toggle('btn-primary', active);
+          }
+          for (const item of heatmapLegend.children) {
+            item.hidden = (item.dataset.heatLegend === 'percentile') !== isPercentile;
+          }
+
+          const rows = children.map(child => ({ ...child, metrics: new Map((child.metrics ?? []).map(metric => [metric.key, metric])) }));
+          const selectedValue = metric => number(isPercentile ? metric?.historicalPercentile
+            : isInterval ? (metric?.period ?? metric?.change) : metric?.latest);
+          const measures = children.find(child => child.metrics?.length)?.metrics ?? [];
+          const columns = measures.map(({ key, label, type, period }) => {
+            const metrics = rows.map(row => row.metrics.get(key));
+            const values = metrics.map(selectedValue).filter(value => value !== null);
+            const cutoffs = new Set(metrics.map(metric => metric?.latestDate ?? null));
+            const columnCutoff = cutoffs.size === 1 ? [...cutoffs][0] : null;
+            const isChange = isInterval && period == null;
+            const signed = !isPercentile && (isChange || key === 'super_orders_net_turnover_pct' || key === 'dragon_tiger');
+            const basis = isChange ? '区间变动'
+              : isInterval ? { amount: '区间合计', count: '区间去重', ratio: '区间加权' }[type] : null;
+            const min = isPercentile ? 0 : Math.min(...values);
+            const max = isPercentile ? 1 : Math.max(...values);
+            return { key, label, basis, signed, min, max, isChange, columnCutoff, type: isPercentile ? 'ratio' : type };
+          });
+          childOverview.hidden = !columns.length;
+          childHeadings.replaceChildren(...[{ label: '二级行业' }, ...columns].map(({ label, basis, columnCutoff }) => {
+            const heading = textElement('th', label);
+            heading.scope = 'col';
+            const phrases = /^(融资余额|超大单|龙虎榜)(.+)$/.exec(label);
+            if (phrases) {
+              const [, prefix, suffix] = phrases;
+              heading.replaceChildren(textElement('span', prefix, 'capital-overview-value'), document.createElement('wbr'),
+                textElement('span', suffix, 'capital-overview-value'));
+            }
+            if (basis) heading.append(textElement('span', basis, 'capital-overview-change text-small text-muted'));
+            if (columnCutoff) heading.append(textElement('span', `截至 ${columnCutoff.slice(5)}`,
+              'capital-overview-change text-small text-muted'));
+            return heading;
+          }));
+          childRows.replaceChildren(...rows.map(child => {
+            const row = document.createElement('tr');
+            const heading = document.createElement('th');
+            heading.scope = 'row';
+            heading.append(childSectorLabel(child.code, child.name));
+            row.append(heading);
+            for (const { key, signed, min, max, type, isChange, columnCutoff } of columns) {
+              const cell = document.createElement('td');
+              const metric = child.metrics.get(key);
+              const value = selectedValue(metric);
+              if (value !== null) {
+                const limit = Math.max(Math.abs(min), Math.abs(max));
+                const strength = signed
+                  ? (limit ? Math.abs(value) / limit : 0)
+                  : (max > min ? (value - min) / (max - min) : value > 0 ? 0.5 : 0);
+                cell.dataset.heat = !signed ? 'level' : value < 0 ? 'negative' : 'positive';
+                cell.style.setProperty('--heat-strength', `${strength * 33}%`);
+                cell.append(textElement('span', formatMetricValue(type, value, isChange), 'capital-overview-value'));
+                const detail = [];
+                if (metric.latestDate && !columnCutoff) detail.push(`截至 ${metric.latestDate}`);
+                if (isPercentile && metric.historyDays > 0 && metric.historyDays < 1010) {
+                  detail.push(`实际样本 ${wholeNumber.format(metric.historyDays)} 个交易日`);
+                }
+                if (detail.length) cell.dataset.tooltip = detail.join(' · ');
+              }
+              row.append(cell);
+            }
+            return row;
+          }));
+        }
+
+        function updateAmountContributions(attribution) {
+          contributions.replaceChildren();
+
+          contributionMetric.disabled = !attribution.dates.length;
+          if (!attribution.dates.length) {
+            contributionContext.textContent = `${attribution.parentName} · 所选区间无交易日`;
+            return;
+          }
+          const metric = state.contributionMetric;
+          const parentAmount = number(attribution.parentAmounts[metric]);
+          const residual = number(attribution.residualAmounts[metric]);
+          const dates = attribution.dates;
+          const interval = dates.length === 1 ? dates[0] : `${dates[0]} 至 ${dates.at(-1)}`;
+          const detail = residual !== null && Math.abs(residual) >= unit * 0.005 ? ` · 差额 ${money(residual)}` : '';
+          const amountLabel = metric === 'financing' ? '一级日变动合计' : '一级区间净额';
+          contributionContext.textContent = `${attribution.parentName} · ${interval} · ${amountLabel} ${money(parentAmount)}${detail}`;
+          const direction = Math.sign(parentAmount ?? 0);
+          const sorted = attribution.children.map(child => ({ ...child, amount: number(child.amounts[metric]) }))
+            .filter(child => child.amount !== null)
+            .sort((left, right) => direction
+              ? direction * (right.amount - left.amount) : Math.abs(right.amount) - Math.abs(left.amount));
+          const bound = Math.max(1, ...sorted.map(row => Math.abs(row.amount)));
+          contributions.replaceChildren(...sorted.map(({ code, name, amount }) => {
+            const item = document.createElement('li');
+            item.className = 'capital-contribution-row capital-compare-row';
+            item.dataset.metric = metric;
+            const childName = childSectorLabel(code, name);
+            const track = document.createElement('div');
+            track.className = 'capital-signed-track';
+            track.setAttribute('aria-hidden', 'true');
+            const mark = document.createElement('span');
+            const length = Math.abs(amount) / bound * 50;
+            mark.className = 'capital-signed-mark';
+            mark.dataset.sign = amount < 0 ? 'negative' : 'positive';
+            mark.style.width = `${length}%`;
+            mark.style.left = `${amount < 0 ? 50 - length : 50}%`;
+            track.append(mark);
+            item.append(childName, textElement('span', money(amount), 'tabular-nums'), track);
+            return item;
+          }));
+        }
+
+        function updateContributions(analysis) {
+          const { attribution } = analysis;
+          const selected = sectorIndex.get(state.sector);
+          contributionPanel.hidden = Number(selected?.level) !== 1 || !attribution;
+          if (contributionPanel.hidden) return;
+          updateChildOverview(attribution.children);
+          updateAmountContributions(attribution);
+        }
+
+        function updateAnalysis() {
+          const analysis = analyzeSectorFlows(data, { sectorCode: state.sector, start: state.start, end: state.end });
+          latestAnalysis = analysis;
+          updateOverview(analysis.overview);
+          updateContributions(analysis);
+        }
+
+        function selectDay(date, persist) {
+          if (date === state.day) return;
+          state.day = date;
+          dayInput.value = date;
+          refreshTrend();
+          if (persist) saveState();
+        }
+
+        function updatePlot(dates) {
+          const metric = activeTrendMetric();
+          if (!metric || !dates.length) {
+            plots.replaceChildren();
+            return;
+          }
+          const scale = { amount: 1 / unit, ratio: 100, count: 1 }[metric.type];
+          const unitLabel = { amount: '亿元', ratio: '%', count: '只' }[metric.type];
+          const hasHistoryAxis = Array.isArray(metric.historicalPercentileValues);
+          const points = dates.map((date, index) => ({
+            date, value: (number(metric.values[index]) ?? 0) * scale, raw: metric.values[index],
+            percentile: number(metric.historicalPercentileValues?.[index]),
+            samples: metric.historicalPercentileSampleDays?.[index],
+          }));
+          let min = Math.min(...points.map(point => point.value));
+          let max = Math.max(...points.map(point => point.value));
+          if (metric.type === 'count' || ['dragon_tiger', 'super_orders_net_turnover_pct'].includes(metric.key)) {
+            min = Math.min(0, min);
+            max = Math.max(0, max);
+          }
+          if (min === max) {
+            const margin = min === 0 ? 1 : Math.abs(min) * 0.03;
+            if (min !== 0) min -= margin;
+            max += margin;
+          }
+          const step = Math.max(metric.type === 'count' ? 1 : 0, roundAxis((max - min) / 4));
+          const anchor = Math.floor(min / step) * step;
+          const tickCount = Math.ceil(max / step - anchor / step);
+          const ticks = Array.from({ length: tickCount + 1 }, (_, index) => {
+            const value = anchor + index * step;
+            return Math.abs(value) < step * 1e-9 ? 0 : value;
+          });
+          const width = Math.max(200, Math.floor(plots.getBoundingClientRect().width));
+          const left = Math.min(Math.max(48, ...ticks.map(value => axisNumber.format(value).length * 8 + 9)), width / 3);
+          const right = width - (hasHistoryAxis ? 51 : 24);
+          plots.replaceChildren(drawTrend(metric, unitLabel, points, { width, left, right, ticks, hasHistoryAxis }));
+        }
+
+        function drawTrend(metric, unitLabel, points, { width, left, right, ticks, hasHistoryAxis }) {
+          const top = 26;
+          const bottom = 189;
+          const slot = (right - left) / points.length;
+          const last = points.length - 1;
+          const labelStride = Math.ceil(48 / slot);
+          const labelIntervals = Math.max(1, Math.floor(last / labelStride));
+          const labelIndices = new Set(Array.from({ length: labelIntervals + 1 }, (_, index) =>
+            Math.round(index * last / labelIntervals)));
+          const height = bottom + 29;
+          const x = index => left + (index + 0.5) * slot;
+          const y = value => bottom - (value - ticks[0]) / (ticks.at(-1) - ticks[0]) * (bottom - top);
+          const historyY = percentile => bottom - percentile * (bottom - top);
+          const svg = svgElement('svg', {
+            role: 'img', 'aria-label': `${metric.label} ${points[0].date} 至 ${points.at(-1).date}，左轴${unitLabel}${hasHistoryAxis ? '，右轴五年分位' : ''}`,
+            class: 'capital-plot', viewBox: `0 0 ${width} ${height}`, width, height,
+          });
+          const labelClass = 'capital-tick text-small tabular-nums';
+          svg.append(svgElement('text', { x: left - 7, y: 13, 'text-anchor': 'end', class: labelClass }, unitLabel));
+          for (const value of ticks) {
+            const pointY = y(value);
+            svg.append(svgElement('line', {
+              x1: left, y1: pointY, x2: right, y2: pointY,
+              class: value === 0 ? 'capital-gridline capital-zero' : 'capital-gridline',
+            }), svgElement('text', {
+              x: left - 7, y: pointY, 'text-anchor': 'end', 'dominant-baseline': 'middle', class: labelClass,
+            }, axisNumber.format(value)));
+          }
+          if (hasHistoryAxis) {
+            const historyLabelClass = 'capital-history-tick text-small tabular-nums';
+            svg.append(svgElement('text', { x: width - 2, y: 13, 'text-anchor': 'end', class: historyLabelClass }, '五年分位'));
+            for (const percentile of [0, 0.25, 0.5, 0.75, 1]) {
+              const pointY = historyY(percentile);
+              svg.append(svgElement('line', { x1: right, x2: right + 4, y1: pointY, y2: pointY, class: 'capital-gridline' }),
+                svgElement('text', { x: right + 6, y: pointY, 'dominant-baseline': 'middle', class: historyLabelClass }, `${percentile * 100}%`));
+            }
+          }
+          svg.append(svgElement('polyline', {
+            points: points.map((point, index) => `${x(index)},${y(point.value)}`).join(' '), class: 'capital-line',
+          }));
+          let historyPath = '';
+          let continueLine = false;
+          points.forEach(({ percentile }, index) => {
+            if (percentile !== null) historyPath += `${continueLine ? 'L' : 'M'}${x(index)} ${historyY(percentile)} `;
+            continueLine = percentile !== null;
+          });
+          if (historyPath) svg.append(svgElement('path', { d: historyPath, class: 'capital-history-line' }));
+          points.forEach((point, index) => {
+            const px = x(index);
+            const py = y(point.value);
+            const selected = point.date === state.day;
+            if (selected) svg.append(svgElement('line', {
+              x1: px, y1: top, x2: px, y2: bottom, class: 'capital-gridline capital-zero',
+            }));
+            const markDay = selected || slot >= 8;
+            if (point.percentile !== null && markDay) svg.append(svgElement('circle', {
+              cx: px, cy: historyY(point.percentile), r: selected ? 4 : 2, class: 'capital-history-point',
+            }));
+            if (markDay) svg.append(svgElement('circle', { cx: px, cy: py, r: selected ? 4 : 2, class: 'capital-point' }));
+            svg.append(svgElement('line', {
+              x1: px, y1: bottom, x2: px, y2: bottom + (labelIndices.has(index) ? 5 : 3),
+              class: 'capital-gridline', 'data-trading-date': point.date,
+            }));
+            if (labelIndices.has(index)) svg.append(svgElement('text', {
+              x: px, y: bottom + 20, 'text-anchor': 'middle', class: labelClass, 'data-date-label': point.date,
+            }, point.date.slice(5)));
+            const tooltip = [`${point.date} · ${formatMetricValue(metric.type, point.raw)}`];
+            if (point.percentile !== null) tooltip.push(historyValueText(point.percentile, point.samples));
+            svg.append(svgElement('rect', {
+              x: px - slot / 2, y: top, width: slot, height: height - top,
+              class: 'capital-day-target cursor-interaction', 'data-date': point.date,
+              'data-tooltip': tooltip.join(' · '),
+            }));
+          });
+          return svg;
+        }
+
+        function refreshTrend(rows = periodRecords()) {
+          updateReadout(rows);
+          updatePlot(rows);
+        }
+
+        function refresh() {
+          const rows = periodRecords();
+          if (!rows.includes(state.day)) state.day = rows.at(-1) ?? '';
+          dayInput.disabled = rows.length === 0;
+          options(dayInput, rows.map(date => [date, date]), state.day);
+          const sector = sectorIndex.get(state.sector);
+          status.textContent = `${sector?.name ?? '行业'} · ${state.start} 至 ${state.end}`;
+          status.classList.add('sr-only');
+          updateAnalysis();
+          const metrics = latestAnalysis.overview?.rows ?? [];
+          if (metrics.length && !metrics.some(row => row.key === state.trendMetric)) state.trendMetric = metrics[0].key;
+          trendMetric.disabled = metrics.length === 0;
+          options(trendMetric, metrics.map(row => [row.key, row.label]), state.trendMetric);
+          refreshTrend(rows);
+        }
+
+        function restoreState(saved) {
+          const model = saved?.modelContent;
+          if (model?.version !== 1) return false;
+          const sector = sectorIndex.get(String(model.sector));
+          if (!sector || !validRange(model.start, model.end)) return false;
+          state.sector = String(sector.code);
+          state.start = model.start;
+          state.end = model.end;
+          state.contributionMetric = channelDefinitions.some(channel => channel.key === saved?.privateContent?.contributionMetric)
+            ? saved.privateContent.contributionMetric : 'financing';
+          state.trendMetric = saved?.privateContent?.trendMetric ?? 'balance';
+          const mode = saved?.privateContent?.heatmapMode;
+          state.heatmapMode = heatmapButtons.some(button => button.dataset.heatmapMode === mode) ? mode : 'interval';
+          state.day = saved?.privateContent?.day ?? state.end;
+          return true;
+        }
+
+        function saveState() {
+          window.openai?.setWidgetState?.({
+            modelContent: { version: 1, sector: state.sector, sectorName: sectorIndex.get(state.sector)?.name,
+              start: state.start, end: state.end },
+            privateContent: {
+              day: state.day, trendMetric: state.trendMetric, contributionMetric: state.contributionMetric,
+              heatmapMode: state.heatmapMode,
+            },
+          })?.catch(() => {});
+        }
+
+        function validRange(start, end) {
+          return typeof start === 'string' && typeof end === 'string'
+            && /^\d{4}-\d{2}-\d{2}$/.test(start) && /^\d{4}-\d{2}-\d{2}$/.test(end)
+            && earliest <= start && start <= end && end <= latest;
+        }
+
+        function syncControls() {
+          const sector = sectorIndex.get(state.sector);
+          syncIndustry(Number(sector.level), parentsOf(sector), state.sector);
+          startInput.value = state.start;
+          endInput.value = state.end;
+          contributionMetric.value = state.contributionMetric;
+          error.hidden = true;
+          refresh();
+        }
+
+        levelInput.addEventListener('change', () => {
+          const current = sectorIndex.get(state.sector);
+          const newLevel = Number(levelInput.value);
+          const parent = Number(current.level) === 2 ? parentsOf(current) : String(current.code);
+          syncIndustry(newLevel, parent, newLevel === 1 ? parent : undefined);
+          refresh();
+          saveState();
+        }, eventOptions);
+        parentInput.addEventListener('change', () => {
+          syncIndustry(2, parentInput.value);
+          refresh();
+          saveState();
+        }, eventOptions);
+        sectorInput.addEventListener('change', () => {
+          state.sector = sectorInput.value;
+          refresh();
+          saveState();
+        }, eventOptions);
+        function dateChanged() {
+          const start = startInput.value;
+          const end = endInput.value;
+          error.hidden = validRange(start, end);
+          if (!error.hidden) {
+            error.textContent = `请选择 ${earliest} 至 ${latest} 内的有效起止日期。`;
+            return;
+          }
+          state.start = start;
+          state.end = end;
+          refresh();
+          saveState();
+        }
+        startInput.addEventListener('change', dateChanged, eventOptions);
+        endInput.addEventListener('change', dateChanged, eventOptions);
+        dayInput.addEventListener('change', () => selectDay(dayInput.value, true), eventOptions);
+        trendMetric.addEventListener('change', () => {
+          state.trendMetric = trendMetric.value;
+          refreshTrend();
+          saveState();
+        }, eventOptions);
+        contributionMetric.addEventListener('change', () => {
+          state.contributionMetric = contributionMetric.value;
+          updateAmountContributions(latestAnalysis.attribution);
+          saveState();
+        }, eventOptions);
+        heatmapModes.addEventListener('click', event => {
+          const mode = event.target.closest('button[data-heatmap-mode]')?.dataset.heatmapMode;
+          if (!mode || mode === state.heatmapMode) return;
+          state.heatmapMode = mode;
+          updateChildOverview(latestAnalysis.attribution.children);
+          saveState();
+        }, eventOptions);
+        contributionPanel.addEventListener('click', event => {
+          const button = event.target.closest('button[data-sector]');
+          if (!button) return;
+          syncIndustry(2, String(latestAnalysis.attribution.parentCode), button.dataset.sector);
+          refresh();
+          sectorInput.focus();
+          saveState();
+        }, eventOptions);
+        plots.addEventListener('click', event => {
+          if (event.target.dataset?.date) selectDay(event.target.dataset.date, true);
+        }, eventOptions);
+        window.addEventListener('openai:set_globals', event => {
+          if (restoreState(event.detail?.globals?.widgetState)) syncControls();
+        }, eventOptions);
+
+        for (const input of [startInput, endInput]) {
+          input.min = earliest;
+          input.max = latest;
+        }
+        if (!validRange(state.start, state.end)) {
+          state.start = earliest;
+          state.end = latest;
+        }
+        options(levelInput, levels.map(level => [String(level), level === 1 ? '申万一级' : '申万二级']), String(preferred.level));
+        options(contributionMetric, channelDefinitions.map(channel => [channel.key, channel.short]), state.contributionMetric);
+        levelInput.disabled = levels.length < 2;
+        restoreState(window.openai?.widgetState);
+        content.hidden = false;
+        syncControls();
+
+        let lastWidth = plots.getBoundingClientRect().width;
+        const resize = new ResizeObserver(entries => {
+          const width = entries[0]?.contentRect.width;
+          if (!width || Math.abs(width - lastWidth) < 1) return;
+          lastWidth = width;
+          updatePlot(periodRecords());
+        });
+        resize.observe(plots);
+        unmount = () => { resize.disconnect(); lifecycle.abort(); };
+      }
+
+      root.addEventListener('capital-flow-data', event => renderPanel(event.detail));
+      const embedded = get('data');
+      try {
+        const data = JSON.parse(embedded.textContent);
+        if (data !== null) renderPanel(data);
+      } catch {
+        status.textContent = '暂未收到有效的资金数据';
+      }
+    })();
+  </script>
+</section>

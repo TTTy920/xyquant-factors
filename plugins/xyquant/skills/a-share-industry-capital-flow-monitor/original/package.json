@@ -1,0 +1,26 @@
+{
+  "name": "a-share-financing-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "start:cloud": "node cloud-server.mjs",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "busboy": "1.6.0",
+    "exceljs-community": "5.3.0",
+    "mysql2": "3.26.0",
+    "zod": "4.6.7"
+  },
+  "overrides": {
+    "archiver@8.0.0": {
+      "readdir-glob": "4.0.0"
+    }
+  }
+}
