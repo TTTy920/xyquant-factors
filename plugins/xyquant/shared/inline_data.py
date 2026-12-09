@@ -18,7 +18,8 @@ from xyquant_data import data_path
 from xyquant_download import DownloadError, file_lock as _file_lock
 
 TOOLS = {'query_futures_data': ('futures', 'futures'),
-         'query_index_allocation_data': ('index-allocation', 'index')}
+         'query_index_allocation_data': ('index-allocation', 'index'),
+         'query_active_equity_data': ('active-equity', 'active-equity')}
 TTL = 3600
 
 
@@ -72,6 +73,7 @@ class Reader:
     def __init__(self, project, tool):
         self.project, self.tool = Path(project), tool
         kind, self.prefix = TOOLS[tool]
+        self.max_rows = 1000 if tool == 'query_active_equity_data' else 200
         self.parts = ('inputs', kind, 'queries')
         self.root = data_path(self.project, self.parts, create=True)
         self.lock = self.root/'.inline.lock'
@@ -111,7 +113,7 @@ class Reader:
     def normalized(self, arguments):
         self.require_catalog()
         return {**arguments, 'data_version': self.version,
-                'limit': arguments.get('limit', 200), 'offset': arguments.get('offset', 0)}
+                'limit': arguments.get('limit', self.max_rows), 'offset': arguments.get('offset', 0)}
 
     def files(self, arguments):
         key = hashlib.sha256(encoded(arguments)).hexdigest()
@@ -146,7 +148,7 @@ class Reader:
             raise ValueError('查询行或列不完整')
         offset, limit = request['offset'], request['limit']
         total = value.get('total_rows')
-        if (type(total) is not int or total < 0 or not 0 <= len(rows) <= limit <= 200
+        if (type(total) is not int or total < 0 or not 0 <= len(rows) <= limit <= self.max_rows
                 or value.get('offset') != offset or value.get('limit') != limit
                 or value.get('returned_rows') != len(rows) or offset+len(rows) > total):
             raise ValueError('分页计数不匹配')
@@ -167,7 +169,8 @@ class Reader:
         page, pending, response = self.files(request)
         if Path(request_file).resolve() != pending.resolve() or Path(response_file).resolve() != response.resolve():
             raise ValueError('请使用脚本返回的交接文件路径')
-        if response.stat().st_size > 1024*1024:
+        max_bytes = (4 if self.tool == 'query_active_equity_data' else 1)*1024*1024
+        if response.stat().st_size > max_bytes:
             raise ValueError('单页响应过大')
         value = unwrap(json.loads(response.read_bytes()))
         self.validate(request, value)
