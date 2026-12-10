@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>基金组合特征</title>
+<style>
+:root{--ink:#193454;--muted:#6a809b;--line:#e1eaf5;--paper:#fff;--bg:#f2f6fc;--blue:#2867bd;--positive:#225fac;--negative:#657d9d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.65 "Microsoft YaHei","PingFang SC",system-ui,sans-serif}button,select,input{font:inherit}button,select{cursor:pointer}button:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid #81b3ef;outline-offset:3px}button{touch-action:manipulation}header{background:radial-gradient(ellipse at 95% 0%,#3e7cbe55,transparent 55%),linear-gradient(115deg,#142e50,#204e7e);color:#fff;border-top:3px solid #72a8e5}.wrap{max-width:1440px;margin:auto;padding:32px 40px}.eyebrow{font-size:11px;font-weight:600;letter-spacing:2.5px;color:#a8c8ee;margin-bottom:10px}h1{font-size:34px;letter-spacing:1px;line-height:1.3;margin:0 0 10px}.subtitle{color:#d4e5f8;margin:0}.head-meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}.pill{border:1px solid #9dc4f333;background:#c6e0ff0c;padding:5px 12px;border-radius:20px;color:#dceafd;font-size:12px}.toolbar{background:var(--paper);border-bottom:1px solid var(--line)}.toolbar .wrap{padding-top:22px;padding-bottom:22px}.controls{display:flex;flex-wrap:wrap;align-items:center;gap:16px 32px}.control-group{display:flex;align-items:center;gap:12px}.control-label{font-weight:600;font-size:13px;white-space:nowrap}.segmented{display:inline-flex;background:#edf3fb;padding:4px;border:1px solid #e4edf8;border-radius:10px;gap:4px}.segmented button{border:0;background:transparent;color:var(--muted);padding:8px 17px;border-radius:7px;font-size:13px;transition:background .15s,color .15s}.segmented button[aria-pressed=true]{background:var(--blue);color:#fff;box-shadow:0 3px 8px #2867bd24}.date-row{display:flex;align-items:center;gap:16px;border-top:1px solid var(--line);margin-top:18px;padding-top:17px}.date-row input[type=range]{flex:1;min-width:80px;accent-color:var(--blue);height:28px}.date-select{min-width:138px}.small-button{width:36px;height:36px;border:1px solid var(--line);background:#f8fbff;border-radius:8px;color:var(--blue)}.small-button:not(:disabled):hover{background:#eaf2fd}.segmented button:not([aria-pressed=true]):hover{background:#e1ebf9;color:#285c99}select{border:1px solid #d4e1f1;background:#fff;color:var(--ink);padding:9px 30px 9px 12px;border-radius:8px;max-width:100%}button:disabled{opacity:.4;cursor:default}.date-help{color:var(--muted);font-size:12px;margin:8px 0 0}.main{padding-top:26px}.report-summary{display:flex;flex-wrap:wrap;gap:12px 32px;margin:0 0 22px;padding:14px 20px;border:1px solid #e2ebf6;background:#eaf1fa80;border-radius:10px;color:var(--muted);font-size:12px}.report-summary strong{color:var(--ink);font-weight:600}.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 24px #244e7b06;margin-bottom:26px;overflow:hidden}.card-head{padding:25px 28px 17px;border-bottom:1px solid var(--line);display:flex;align-items:flex-start;justify-content:space-between;gap:20px}.card-title{display:flex;align-items:center;gap:11px}.number{font-size:11px;letter-spacing:1px;color:var(--blue);font-weight:700;background:#edf4fe;border:1px solid #d9e7fa;padding:5px 8px;border-radius:7px}h2{font-size:20px;line-height:1.5;margin:0;letter-spacing:.5px}.card-caption{margin:5px 0 0;color:var(--muted);font-size:12px;max-width:760px}.chart-layout{display:grid;grid-template-columns:minmax(0,1fr) 290px}.chart-area{min-width:0;padding:20px 24px 10px}.chart{position:relative;min-height:310px}.chart svg{width:100%;display:block;touch-action:pan-y;user-select:none}.chart svg text{font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif}.chart-key{font-size:11px;color:var(--muted);display:flex;justify-content:space-between;gap:12px;margin-bottom:2px}.legend{display:flex;flex-wrap:wrap;column-gap:17px;row-gap:7px;padding:10px 0 15px;min-height:38px}.legend-item{display:flex;align-items:center;gap:6px;color:#526b89;font-size:11px;white-space:nowrap}.swatch{width:9px;height:9px;display:inline-block;flex:0 0 auto;border-radius:2px}.inspector{background:#f5f8fd;border-left:1px solid var(--line);padding:20px 20px 18px}.inspector-date{font-size:19px;font-variant-numeric:tabular-nums;font-weight:600;letter-spacing:.4px}.inspect-label{font-size:11px;color:var(--muted);margin-bottom:2px}.coverage{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11px;color:var(--muted);padding:9px 0 12px;border-bottom:1px solid var(--line)}.extremes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}.extreme{min-width:0;padding:10px 10px 12px;background:#eaf2fd;border:1px solid #dce8f8;border-radius:9px}.extreme:nth-child(2){background:#f0f4f9;border-color:#e2eaf3}.extreme .label{font-size:10px;color:var(--muted)}.extreme .category{font-size:12px;overflow-wrap:anywhere;min-height:20px;margin-top:2px}.extreme .value{white-space:nowrap;font-size:20px;font-weight:650;letter-spacing:-.5px;font-variant-numeric:tabular-nums;line-height:1.5}.metric-unit{font-size:12px;font-weight:500;margin-left:3px;letter-spacing:0}.positive{color:var(--positive)}.negative{color:var(--negative)}.mini-table{width:100%;border-collapse:collapse;font-size:11px}.mini-table th{text-align:left;color:var(--muted);font-weight:500;padding:6px 0;border-bottom:1px solid var(--line)}.mini-table th:last-child,.mini-table td:last-child{text-align:right;font-variant-numeric:tabular-nums}.mini-table td{padding:5px 0;border-bottom:1px solid #e8eff8}.mini-table td:first-child{padding-right:8px}.mini-table .swatch{margin-right:6px;width:7px;height:7px}.table-note{font-size:10px;color:var(--muted);margin:8px 0 0}.date-detail{font-size:11px;color:var(--muted);line-height:1.8;border-top:1px solid var(--line);padding-top:12px;margin-top:13px;overflow-wrap:anywhere}.chart-foot{border-top:1px solid var(--line);padding:11px 28px;color:var(--muted);font-size:11px;background:#f9fbff}.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:280px;text-align:center;color:var(--muted);gap:8px}.empty strong{font-weight:500;font-size:16px;color:#65778c}.empty span{font-size:12px;max-width:430px}.inspect-empty{padding:20px 0;color:var(--muted);font-size:12px}.fund-controls{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:20px 28px 0}.fund-controls select{min-width:220px}.fund-meta{padding:12px 28px 18px;color:var(--muted);font-size:12px;line-height:1.9}.fund-tables{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;padding:0 28px 28px}.fund-tables h3{font-size:14px;margin:0 0 8px}.fund-tables .mini-table{font-size:12px}.notes{padding:22px 28px}.notes h2{font-size:17px}.notes p{font-size:12px;color:#617792;margin:10px 0 0}.footer{padding:0 0 28px;text-align:center;color:#8b98a8;font-size:11px;letter-spacing:.3px}.status{color:#41648d;background:#edf4fd;border:1px solid #d7e6f9;padding:10px 14px;border-radius:4px;margin-bottom:20px;font-size:12px}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(min-width:1600px){.chart-layout{grid-template-columns:minmax(0,1fr) 310px}}
+@media(max-width:1050px){.wrap{padding:25px 24px}.chart-layout{grid-template-columns:minmax(0,1fr) 255px}.chart-area{padding:18px 15px 8px}.inspector{padding:18px 15px}.card-head{padding:22px 22px 16px}.chart{min-height:250px}}
+@media(max-width:760px){.wrap{padding:24px 16px}h1{font-size:29px}.toolbar .wrap{padding:16px}.controls{gap:12px}.control-group{flex-wrap:wrap;gap:8px}.control-label{min-width:60px}.segmented button{padding:8px 11px}.date-row{gap:8px;flex-wrap:wrap}.date-row .control-label{width:100%}.date-row input[type=range]{min-width:90px}.date-help{font-size:11px}.card-head{padding:18px 16px}.card-title{gap:8px}h2{font-size:19px}.chart-layout{display:block}.chart-area{padding:16px 10px 5px}.chart{min-height:190px}.inspector{border-left:0;border-top:1px solid var(--line);padding:16px}.inspector .mini-table{font-size:12px}.extremes{margin:12px 0}.card-caption{font-size:11px}.chart-foot{padding:10px 16px}.fund-controls{padding:16px 16px 0}.fund-controls select{min-width:0;width:100%}.fund-meta{padding:10px 16px 16px}.fund-tables{grid-template-columns:1fr;padding:0 16px 20px;gap:20px}.notes{padding:20px 16px}.report-summary{gap:7px 18px}.chart-key{font-size:10px}.legend{gap:6px 12px;padding:6px 4px 12px}.legend-item{font-size:10px}}
+@media print{header{-webkit-print-color-adjust:exact;print-color-adjust:exact}.wrap{max-width:none;padding:20px}.toolbar{display:none}.card{break-inside:avoid;box-shadow:none}.chart-layout{grid-template-columns:minmax(0,1fr) 240px}.fund-tables{grid-template-columns:repeat(3,minmax(0,1fr))}.card-head{padding:16px}.chart-area{padding:12px}.inspector{padding:12px}.notes p{font-size:10px}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="eyebrow">PORTFOLIO INSIGHTS</div><h1>基金组合特征</h1><p class="subtitle" id="portfolio-name"></p><div class="head-meta"><span class="pill" id="mode-label"></span><span class="pill">基准 · 万得偏股基金指数 885001</span><span class="pill">按组合基金权重汇总</span><span class="pill">离线交互报告</span></div></div></header>
+<section class="toolbar" aria-label="报告筛选"><div class="wrap"><div class="controls"><div class="control-group"><span class="control-label">观察视角</span><div class="segmented" aria-label="观察视角"><button type="button" data-mode="portfolio" aria-pressed="true">组合特征</button><button type="button" data-mode="active" aria-pressed="false">相对基准超低配</button></div></div><div class="control-group"><span class="control-label">持仓范围</span><div class="segmented" aria-label="持仓范围"><button type="button" data-view="all" aria-pressed="true">全部持仓</button><button type="button" data-view="top" aria-pressed="false">重仓持股</button></div></div></div><div class="date-row"><label class="control-label" for="date-select">观察日期</label><select id="date-select" class="date-select" aria-label="观察日期"></select><button type="button" class="small-button" id="previous-date" aria-label="上一个日期">‹</button><input id="date-range" type="range" min="0" max="0" value="0" step="1" aria-label="观察日期滑块"><button type="button" class="small-button" id="next-date" aria-label="下一个日期">›</button></div><p class="date-help">选择日期或拖动滑块；可用方向键切换。图中悬停或轻触查看各期详情。行业图例按所选观察日期固定，避免跨期换色。</p></div></section>
+<main class="wrap main"><div class="report-summary" id="summary"></div><div id="status" class="status" hidden></div><div id="dimension-cards"></div><section class="card"><div class="card-head"><div><div class="card-title"><span class="number">04</span><h2>单基金持仓分布</h2></div><p class="card-caption">查看入选基金自身的板块、行业与风格分布；日期与持仓范围随上方选择同步。</p></div></div><div class="fund-controls"><label class="control-label" for="fund-select">选择基金</label><select id="fund-select" aria-label="选择基金"></select></div><div class="fund-meta" id="fund-meta"></div><div class="fund-tables" id="fund-tables"></div></section><section class="card notes"><h2>计算口径与数据说明</h2><p>组合特征：先将每只基金各类持仓归一为比例，再按组合中的基金权重加权；基金自身规模不参与权重计算。万得偏股基金指数（885001）采用底稿提供的基准分布。</p><p id="scope-note"></p><p>超低配 = 组合比例 − 同口径基准比例，以百分点（pp）展示。覆盖率为具备该维度数据的组合权重占比；缺失数据保留为缺失，图形在缺失期断开。有效分布内未列出的类别视为无该类暴露，完全缺失的分布不会填成 0。</p><p>行业组合图按观察日期的前 10 大行业固定图例，剩余行业合并为“其他行业”；超低配图固定展示该日期超配最多的 5 个行业及低配最多的 5 个行业，数量不足时据实展示。悬停面板则按悬停日期重新列示当期排名。</p><p>单基金表使用基金自身归一化后的分布。源数据可得日、持仓报告期、基准可得日随各期实际数据展示；“未提供”表示输入结果没有该字段。比例与覆盖率均来自分析数据，不推断缺失日期或补齐缺失基金。</p><p id="extra-note" hidden></p></section><div class="footer">基金组合特征 · 所有图表与交互均在本地浏览器运行</div></main>
+<script id="report-data" type="application/json">__REPORT_DATA__</script>
+<script>
+"use strict";
+(() => {
+const DATA = JSON.parse(document.getElementById("report-data").textContent);
+const META = DATA.meta || {};
+const DIMENSIONS = [{key:"sector",label:"板块"},{key:"industry",label:"行业"},{key:"style",label:"风格"}];
+const COLORS = ["#235ca0","#5a9bd5","#347c9e","#8aaacf","#3e73bc","#a5c7e4","#546d9b","#71afc7","#7b96bf","#22678c","#8fb9d8","#687eaf","#4996b4","#b5c9e1","#557fa8","#4886cc"];
+const state = {view:DATA.views.all?"all":(DATA.views.top?"top":"all"),mode:"portfolio",date:null,fund:null};
+let dates = [];
+const q = id => document.getElementById(id);
+const escape = value => String(value == null ? "" : value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const number = x => typeof x === "number" && Number.isFinite(x);
+const pct = (x,d=1) => number(x)?`${(x*100).toFixed(d)}%`:"未提供";
+const pp = x => number(x)?`${x>0?"+":""}${(x*100).toFixed(2)} pp`:"未提供";
+const validMap = map => map && typeof map === "object" && !Array.isArray(map) && Object.values(map).some(number);
+const entries = map => validMap(map)?Object.entries(map).filter(([,v])=>number(v)):[];
+const sorted = map => entries(map).sort((a,b)=>b[1]-a[1] || a[0].localeCompare(b[0],"zh-CN"));
+const view = () => DATA.views[state.view] || {dimensions:{}};
+const dimension = key => (view().dimensions || {})[key] || {points:[],categories:[]};
+const point = (key,date) => (dimension(key).points || []).find(p=>p.date===date);
+const categoryNames = key => [...new Set([...(dimension(key).categories || []).map(c=>typeof c==="string"?c:(c.name||c.label||String(c))),...(dimension(key).points||[]).flatMap(p=>[...Object.keys(p.portfolio||{}),...Object.keys(p.benchmark||{}),...Object.keys(p.active||{})])])].sort((a,b)=>a.localeCompare(b,"zh-CN"));
+// Build one stable color registry across views. A category never changes color over time.
+const registries = {};
+for(const dim of DIMENSIONS){
+ const all = [...new Set(Object.values(DATA.views).flatMap(v=>{const d=(v.dimensions||{})[dim.key]||{};return [...(d.categories||[]).filter(c=>typeof c==="string"),...(d.points||[]).flatMap(p=>[...Object.keys(p.portfolio||{}),...Object.keys(p.benchmark||{}),...Object.keys(p.active||{})])];}))].sort((a,b)=>a.localeCompare(b,"zh-CN"));
+ registries[dim.key]=new Map(all.map((c,i)=>[c,i<COLORS.length?COLORS[i]:`hsl(${204+(i*7)%25} ${38+(i%3)*8}% ${39+(i%5)*7}%)`]));
+}
+const color = (key,cat) => cat==="__other__"?"#d5e2f0":(registries[key].get(cat)||"#829fbe");
+const label = cat => cat==="__other__"?"其他行业":cat;
+const dash = (key,cat) => ["","8 3","2 3","10 3 2 3"][Math.max(0,[...registries[key].keys()].indexOf(cat))%4];
+const swatch = (key,cat) => state.mode==="active"?`<svg class="swatch" aria-hidden="true" viewBox="0 0 26 10" style="width:26px;height:10px;background:transparent"><line x1="0" x2="26" y1="5" y2="5" stroke="${escape(color(key,cat))}" stroke-width="2.5" stroke-dasharray="${dash(key,cat)}"/></svg>`:`<span class="swatch" style="background:${escape(color(key,cat))}"></span>`;
+const allDates = () => [...new Set(DIMENSIONS.flatMap(d=>(dimension(d.key).points||[]).map(p=>p.date).filter(Boolean)))].sort();
+const dateText = x => x ? String(x).slice(0,10) : "未提供";
+function rangeText(items){const a=[...new Set(items.filter(Boolean).map(dateText))].sort();return a.length?(a.length===1?a[0]:`${a[0]} 至 ${a[a.length-1]}`):"未提供";}
+function pointDates(p){const fs=p?.funds||[];return `源可得日：${escape(rangeText(fs.map(f=>f.available_date)))}<br>持仓报告期：${escape(rangeText(fs.map(f=>f.report_date)))}<br>基准可得日：${escape(dateText(p?.benchmark_date))}`;}
+function setDate(date){state.date=date;updateDateControls();render();}
+function updateDateControls(){
+ const index=Math.max(0,dates.indexOf(state.date));
+ q("date-select").innerHTML=dates.length?dates.map(d=>`<option value="${escape(d)}">${escape(d)}</option>`).join(""):"<option>暂无日期</option>";
+ if(dates.length)q("date-select").value=state.date;
+ q("date-select").disabled=!dates.length;
+ const slider=q("date-range");slider.max=String(Math.max(0,dates.length-1));slider.value=String(index);slider.disabled=dates.length<2;slider.setAttribute("aria-valuetext",state.date||"暂无日期");
+ q("previous-date").disabled=index===0||!dates.length;q("next-date").disabled=index>=dates.length-1;
+}
+function chooseView(key){state.view=key;dates=allDates();if(!dates.includes(state.date))state.date=dates.at(-1)||null;updateDateControls();render();}
+function activeRanking(map){const a=sorted(map);return [...a.filter(([,v])=>v>0).slice(0,5),...a.filter(([,v])=>v<0).sort((a,b)=>a[1]-b[1]).slice(0,5)];}
+function chartCategories(key){
+ if(key!=="industry")return categoryNames(key);
+ const p=point(key,state.date),map=p?.[state.mode];
+ if(!validMap(map))return [];
+ if(state.mode==="active")return activeRanking(map).map(([k])=>k);
+ const top=sorted(map).slice(0,10).map(([k])=>k);
+ return categoryNames(key).some(c=>!top.includes(c))?[...top,"__other__"]:top;
+}
+function valueFor(map,cat,cats){
+ if(!validMap(map))return null;
+ if(cat==="__other__")return entries(map).filter(([c])=>!cats.includes(c)).reduce((s,[,v])=>s+v,0);
+ if(!Object.prototype.hasOwnProperty.call(map,cat))return 0;
+ return number(map[cat])?map[cat]:null;
+}
+function render(){
+ document.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.mode===state.mode)));
+ document.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.view===state.view)));
+ q("summary").innerHTML=`<span>当前范围 <strong>${escape(state.view==="all"?"全部持仓":"重仓持股")}</strong></span><span>观察日期 <strong>${escape(state.date||"暂无日期")}</strong></span><span>历史覆盖 <strong>${dates.length?`${escape(dates[0])} 至 ${escape(dates.at(-1))}`:"未提供"}</strong></span><span>观察日期 <strong>${dates.length}</strong> 期</span>`;
+ q("scope-note").textContent=state.view==="all"?"当前口径：已分类股票持仓内的分布，不是包含债券、现金等资产的基金总资产比例。":"当前口径：重仓股票内的分布，不是全部股票或包含债券、现金的基金总资产比例。";
+ q("status").hidden=!!dates.length;q("status").textContent="该持仓范围暂无可用数据。请切换范围，或补充对应底稿后重新生成报告。";
+ q("dimension-cards").innerHTML=DIMENSIONS.map((d,i)=>`<section class="card"><div class="card-head"><div><div class="card-title"><span class="number">0${i+1}</span><h2>${d.label}特征</h2></div><p class="card-caption" id="caption-${d.key}"></p></div></div><div class="chart-layout"><div class="chart-area"><div class="chart-key"><span>${state.mode==="portfolio"?"组合占比（%）":"相对 885001 超低配（百分点）"}</span><span>${state.mode==="portfolio"?"堆叠面积图":"折线图"}</span></div><div class="chart" id="chart-${d.key}"></div><div class="legend" id="legend-${d.key}" aria-label="${d.label}图例"></div></div><aside class="inspector" id="inspector-${d.key}" aria-label="${d.label}日期详情"></aside></div><div class="chart-foot" id="foot-${d.key}"></div></section>`).join("");
+ for(const d of DIMENSIONS)renderChart(d.key);
+ renderFundSelect();
+}
+function renderChart(key){
+ const cats=chartCategories(key),isActive=state.mode==="active";
+ const ranking=key==="industry"?`排名日期：${state.date||"未提供"}。${isActive?"展示该日超配前 5、低配前 5 行业。":"展示该日前 10 大行业，其余合并。"}`:"各类别颜色在所有日期保持一致。";
+ q(`caption-${key}`).textContent=ranking;
+ q(`foot-${key}`).textContent="悬停或轻触图表查看当期详情；日期选择后行业类别保持固定。数据缺失处留空，单一期以截面图形显示。";
+ q(`legend-${key}`).innerHTML=cats.map(c=>`<span class="legend-item">${swatch(key,c)}${escape(label(c))}</span>`).join("");
+ const points=dates.map(date=>point(key,date));
+ const maps=points.map(p=>p?.[state.mode]);
+ const matrix=maps.map(m=>cats.map(c=>valueFor(m,c,cats)));
+ const hasData=cats.length&&matrix.some(row=>row.some(number));
+ if(!hasData){
+  const message=key==="industry"&&!validMap(point(key,state.date)?.[state.mode])?"所选排名日期数据不足，请选择另一期日期。":(isActive?"没有可展示的超低配数据，或当期没有正向/负向偏离。":"该维度暂无可展示的组合分布。");
+  q(`chart-${key}`).innerHTML=`<div class="empty"><strong>数据不足</strong><span>${escape(message)}</span></div>`;renderInspector(key,state.date);return;
+ }
+ const W=Math.max(320,Math.min(1100,q(`chart-${key}`).clientWidth));
+ const compact=W<550,H=compact?270:410,L=compact?44:64,R=compact?14:24,T=24,B=45,PW=W-L-R,PH=H-T-B;
+ const time=dates.map(d=>Date.parse(d));const t0=time[0],t1=time.at(-1);
+ const x=i=>dates.length===1?L+PW/2:L+(time[i]-t0)/(t1-t0)*PW;
+ let min=0,max=1;
+ if(isActive){const vals=matrix.flat().filter(number);const extent=Math.max(.01,...vals.map(Math.abs));max=extent*1.14;min=-max;}
+ else max=1; // Valid portfolio distributions are normalized to 100%.
+ const y=v=>T+(max-v)/(max-min)*PH;
+ const f=n=>Number(n).toFixed(2);
+ let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${escape(DIMENSIONS.find(d=>d.key===key).label)}${isActive?"超低配折线图":"组合堆叠面积图"}" tabindex="0"><title>${escape(state.mode==="active"?"相对885001的超低配；单位为百分点":"组合分类分布；单位为比例")}</title>`;
+ for(let i=0;i<=4;i++){const v=min+(max-min)*i/4,yy=y(v);s+=`<line x1="${L}" x2="${W-R}" y1="${f(yy)}" y2="${f(yy)}" stroke="#e6eef8" stroke-dasharray="3 5"/><text x="${L-12}" y="${f(yy+4)}" text-anchor="end" font-size="12" fill="#758da8">${(v*100).toFixed(isActive?1:0)}${isActive?"":"%"}</text>`;}
+ if(isActive)s+=`<line x1="${L}" x2="${W-R}" y1="${f(y(0))}" y2="${f(y(0))}" stroke="#8da5c0" stroke-width="1.2"/>`;
+ const tickCount=Math.min(compact?3:5,dates.length);
+ const ticks=[...new Set(Array.from({length:tickCount},(_,i)=>Math.round(i*(dates.length-1)/Math.max(1,tickCount-1))))];
+ for(const i of ticks)s+=`<text x="${f(x(i))}" y="${H-17}" text-anchor="${i===0&&dates.length>1?"start":i===dates.length-1&&dates.length>1?"end":"middle"}" font-size="12" fill="#758da8">${escape(dates[i])}</text>`;
+ const segments=valid=>{const all=[];let current=[];for(let i=0;i<dates.length;i++){if(valid(i))current.push(i);else if(current.length){all.push(current);current=[];}}if(current.length)all.push(current);return all;};
+ if(isActive){
+  cats.forEach((cat,k)=>{for(const seg of segments(i=>number(matrix[i][k]))){const path=seg.map((i,j)=>`${j?"L":"M"}${f(x(i))},${f(y(matrix[i][k]))}`).join(" ");s+=`<path d="${path}" fill="none" stroke="${escape(color(key,cat))}" stroke-width="2.5" stroke-dasharray="${dash(key,cat)}" stroke-linejoin="round" stroke-linecap="round"/>`;if(seg.length===1)s+=`<circle cx="${f(x(seg[0]))}" cy="${f(y(matrix[seg[0]][k]))}" r="4" fill="${escape(color(key,cat))}"/>`;}});
+ }else{
+  cats.forEach((cat,k)=>{for(const seg of segments(i=>matrix[i].every(number))){const lower=i=>matrix[i].slice(0,k).reduce((a,b)=>a+b,0),upper=i=>lower(i)+matrix[i][k];if(seg.length===1){const i=seg[0];s+=`<rect x="${f(x(i)-17)}" y="${f(y(upper(i)))}" width="34" height="${f(Math.max(0,y(lower(i))-y(upper(i))))}" fill="${escape(color(key,cat))}"/>`;}else{const path=seg.map((i,j)=>`${j?"L":"M"}${f(x(i))},${f(y(upper(i)))}`).join(" ")+" "+[...seg].reverse().map(i=>`L${f(x(i))},${f(y(lower(i)))}`).join(" ")+" Z";s+=`<path d="${path}" fill="${escape(color(key,cat))}" stroke="#fff" stroke-width=".5"/>`;}}});
+ }
+ s+=`<g id="cursor-${key}" pointer-events="none"><line x1="0" x2="0" y1="${T}" y2="${H-B}" stroke="#23558c" stroke-width="1" stroke-dasharray="4 4"/><rect width="100" height="24" rx="3" y="0" fill="#23558c"/><text y="16" text-anchor="middle" font-size="11" fill="#fff"></text></g><rect class="hit-area" x="${L}" y="${T}" width="${PW}" height="${PH}" fill="transparent"/></svg>`;
+ q(`chart-${key}`).innerHTML=s;
+ const svg=q(`chart-${key}`).querySelector("svg");
+ const cursor=q(`cursor-${key}`);
+ const move=(index)=>{const xx=x(index);cursor.querySelector("line").setAttribute("x1",xx);cursor.querySelector("line").setAttribute("x2",xx);const tx=Math.max(L,Math.min(W-R-100,xx-50));cursor.querySelector("rect").setAttribute("x",tx);cursor.querySelector("text").setAttribute("x",tx+50);cursor.querySelector("text").textContent=dates[index];renderInspector(key,dates[index]);};
+ const fromPointer=event=>{const rect=svg.getBoundingClientRect();const xx=(event.clientX-rect.left)/rect.width*W;let best=0;for(let i=1;i<dates.length;i++)if(Math.abs(x(i)-xx)<Math.abs(x(best)-xx))best=i;move(best);};
+ svg.addEventListener("pointermove",fromPointer);svg.addEventListener("pointerdown",fromPointer);
+ svg.addEventListener("pointerleave",event=>{if(event.pointerType!=="touch")move(Math.max(0,dates.indexOf(state.date)));});
+ svg.addEventListener("keydown",event=>{if(["ArrowLeft","ArrowRight","Home","End"].includes(event.key)){event.preventDefault();let i=dates.indexOf(state.date);i=event.key==="Home"?0:event.key==="End"?dates.length-1:Math.max(0,Math.min(dates.length-1,i+(event.key==="ArrowLeft"?-1:1)));setDate(dates[i]);q(`chart-${key}`).querySelector("svg")?.focus();}});
+ move(Math.max(0,dates.indexOf(state.date)));
+}
+function renderInspector(key,date){
+ const p=point(key,date),map=p?.[state.mode],a=sorted(map),isActive=state.mode==="active";
+ const coverage=p?.coverage;
+ let html=`<div class="inspect-label">当期详情</div><div class="inspector-date">${escape(date||"暂无日期")}</div><div class="coverage"><span>组合覆盖率 ${pct(coverage)}</span>${number(p?.benchmark_coverage)?`<span>基准覆盖率 ${pct(p.benchmark_coverage)}</span>`:""}</div>`;
+ if(!a.length){html+=`<div class="inspect-empty">数据不足：${isActive?"该期组合或基准分布缺失，无法计算超低配。":"该期没有可用的组合分布。"}</div>`;}
+ else{
+  const high=isActive?a.find(([,v])=>v>0):a[0];
+  const low=isActive?[...a].reverse().find(([,v])=>v<0):a.at(-1);
+  const block=(item,title,cls)=>`<div class="extreme"><div class="label">${title}</div><div class="category">${escape(item?item[0]:"无")}</div><div class="value ${cls}">${item?(isActive?pp(item[1]).replace(" pp",'<span class="metric-unit">pp</span>'):pct(item[1])):"—"}</div></div>`;
+  html+=`<div class="extremes">${block(high,isActive?"超配最多":"持仓最大",isActive?"positive":"")}${block(low,isActive?"低配最多":"持仓最小",isActive?"negative":"")}</div>`;
+  let rows=key==="industry"?(isActive?activeRanking(map):a.slice(0,10)):a;
+  if(key==="industry"&&!isActive&&a.length>10)rows=[...rows,["__other__",a.slice(10).reduce((sum,[,v])=>sum+v,0)]];
+  html+=`<table class="mini-table"><thead><tr><th>${key==="industry"?(isActive?"当期正向 / 负向前 5":"当期前 10 大行业"):"类别"}</th><th>${isActive?"超低配":"组合比例"}</th></tr></thead><tbody>${rows.map(([c,v])=>`<tr><td>${swatch(key,c)}${escape(label(c))}</td><td class="${isActive?(v>0?"positive":v<0?"negative":""):""}">${isActive?pp(v):pct(v)}</td></tr>`).join("")}</tbody></table>`;
+  if(key==="industry")html+="<p class=\"table-note\">面板按当期排名；图例按所选观察日期固定。极值取当期已知类别分布。</p>";
+  const unknown=Object.values(map).filter(v=>!number(v)).length;
+  if(unknown)html+=`<p class="table-note">${unknown} 类数据未提供；排名和极值仅覆盖已知类别。</p>`;
+ }
+ html+=`<div class="date-detail">${pointDates(p)}${(p?.missing_funds||[]).length?`<br>缺失基金：${escape(p.missing_funds.join("、"))}`:""}</div>`;
+ q(`inspector-${key}`).innerHTML=html;
+}
+function renderFundSelect(){
+ const fs=new Map();for(const dim of DIMENSIONS)for(const f of point(dim.key,state.date)?.funds||[])if(f.code&&!fs.has(String(f.code)))fs.set(String(f.code),f);
+ const items=[...fs.values()].sort((a,b)=>(b.weight||0)-(a.weight||0)||String(a.code).localeCompare(String(b.code)));
+ if(!fs.has(state.fund))state.fund=items.length?String(items[0].code):null;
+ q("fund-select").innerHTML=items.length?items.map(f=>`<option value="${escape(f.code)}">${escape(f.code)}${f.name&&f.name!==f.code?" · "+escape(f.name):""}</option>`).join(""):"<option>该期无单基金明细</option>";
+ q("fund-select").disabled=!items.length;if(state.fund)q("fund-select").value=state.fund;
+ renderFundTables();
+}
+function renderFundTables(){
+ const funds=DIMENSIONS.map(d=>(point(d.key,state.date)?.funds||[]).find(f=>String(f.code)===state.fund));
+ const f=funds.find(Boolean);
+ q("fund-meta").innerHTML=f?`观察日期：${escape(state.date)}　组合权重：${pct(f.weight)}　持仓范围：${state.view==="all"?"全部持仓":"重仓持股"}<br>源可得日：${escape(rangeText(funds.filter(Boolean).map(f=>f.available_date)))}　持仓报告期：${escape(rangeText(funds.filter(Boolean).map(f=>f.report_date)))}`:"数据不足：当前日期没有可查看的单基金持仓分布。";
+ q("fund-tables").innerHTML=DIMENSIONS.map((d,i)=>{let rows=sorted(funds[i]?.distribution);if(d.key==="industry"&&rows.length>10)rows=[...rows.slice(0,10),["其他行业",rows.slice(10).reduce((s,[,v])=>s+v,0)]];return `<div><h3>${d.label}分布</h3>${rows.length?`<table class="mini-table"><thead><tr><th>类别</th><th>基金内比例</th></tr></thead><tbody>${rows.map(([c,v])=>`<tr><td>${swatch(d.key,c)}${escape(c)}</td><td>${pct(v)}</td></tr>`).join("")}</tbody></table>`:"<p class=\"inspect-empty\">该维度数据不足</p>"}</div>`;}).join("");
+}
+q("portfolio-name").textContent=META.name||"基金组合持仓分析";
+q("mode-label").textContent=META.mode==="snapshot"?"固定组合历史特征":"多期组合历史特征";
+q("extra-note").hidden=false;
+q("extra-note").textContent=META.interpretation||(META.mode==="snapshot"?"固定该组基金与权重回看历史，不代表历史实际持仓或收益回测。":"逐期使用用户提供的完整组合，观察日期保持与输入一致。");
+document.querySelectorAll("[data-mode]").forEach(b=>b.addEventListener("click",()=>{state.mode=b.dataset.mode;render();}));
+document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>chooseView(b.dataset.view)));
+q("date-select").addEventListener("change",e=>setDate(e.target.value));
+q("date-range").addEventListener("input",e=>{const d=dates[Number(e.target.value)];if(d)setDate(d);});
+q("previous-date").addEventListener("click",()=>setDate(dates[Math.max(0,dates.indexOf(state.date)-1)]));
+q("next-date").addEventListener("click",()=>setDate(dates[Math.min(dates.length-1,dates.indexOf(state.date)+1)]));
+q("fund-select").addEventListener("change",e=>{state.fund=e.target.value;renderFundTables();});
+let resizeTimer;
+window.addEventListener("resize",()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{for(const d of DIMENSIONS)renderChart(d.key);},120);});
+chooseView(state.view);
+})();
+</script>
+</body>
+</html>

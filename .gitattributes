@@ -12,3 +12,6 @@ plugins/xyquant/skills/etf-index-allocation-research/agents/openai.yaml -text wh
 plugins/xyquant/skills/industry-rotation-backtest/** -text whitespace=cr-at-eol
 plugins/xyquant/skills/fixed-income-plus-return-contribution-analysis/** -text whitespace=cr-at-eol
 plugins/xyquant/skills/fund-holdings-allocation-research/** -text whitespace=cr-at-eol
+
+# Preserve supplied skill files byte-for-byte on every host.
+plugins/xyquant/skills/fund-portfolio-characteristics/** -text whitespace=cr-at-eol

@@ -1,0 +1,9 @@
+{
+  "name": "示例固定组合",
+  "mode": "snapshot",
+  "start": "2020-01-01",
+  "holdings": [
+    {"code": "000001.OF", "weight": 0.6},
+    {"code": "000011.OF", "weight": 0.4}
+  ]
+}

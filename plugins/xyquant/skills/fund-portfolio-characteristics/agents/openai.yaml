@@ -1,0 +1,4 @@
+interface:
+  display_name: "基金组合特征分析"
+  short_description: "分析基金组合板块、行业及风格分布变化，展示相对偏股基金指数的超低配"
+  default_prompt: "请用 $fund-portfolio-characteristics 分析我提供的基金组合历史分布及相对885001的超低配，并生成交互式HTML。"

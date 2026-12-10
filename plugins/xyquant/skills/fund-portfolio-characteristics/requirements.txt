@@ -1,0 +1,4 @@
+numpy>=1.19
+pandas>=1.4
+openpyxl>=3.0
+tables>=3.6

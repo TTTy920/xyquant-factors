@@ -66,3 +66,5 @@ A 类网下打新测算使用 [ipo-return-calculator](plugins/xyquant/skills/ipo
 
 主动权益基金画像使用 [active-equity-fund-visuals](plugins/xyquant/skills/active-equity-fund-visuals/SKILL.md)：`query_active_equity_data` 按基金、日期和数据类别直接返回净值、历史分类、年度/月度记录、行业配置、重仓、概念及观点原文。原版提取与出图脚本在本地完成自定义区间排名、情景统计及 HTML、PNG、CSV 交付，不下载全库。
 
+
+基金组合特征分析使用 [fund-portfolio-characteristics](plugins/xyquant/skills/fund-portfolio-characteristics/SKILL.md)：通过 `query_strategy_research(dataset="fund_portfolio_characteristics")` 读取同一版本的定量选基工作簿和基金持仓 H5，在本地按用户组合分析板块、行业、风格分布及相对 885001 的超低配，交付原版摘要和离线交互 HTML。

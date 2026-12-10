@@ -1,0 +1,38 @@
+{
+  "source": "fund-portfolio-characteristics.zip",
+  "files": {
+    "requirements.txt": "92b1cf5a5c29cf58ece4ac01157c1959530bb21236b1ef78dd07403026590198",
+    "SKILL.md": "dcca043c0f8ede3abb3dcb1dbd4b4576aa6cc32e46c3fd27bed6cdae4a8ed219",
+    "references/data-contract.md": "72cfdee65738db7c273187ea4cf673ac8b704cf68719fa36d2f90f4760bd67ca",
+    "references/data-access.md": "cee0842bdf7e1aadbba098e3f64805554436d6f59a5dbcb4323a6585423845a0",
+    "tests/test_validation.py": "44b3a52d0ad51fcd6f5c4675ea99eb5487aaea626a930e1c43afaa613b64a30e",
+    "tests/test_analysis.py": "adfcf0d15382b190a5e75ee31b97771a8200572369195d439d833c3da89774d3",
+    "tests/test_input_contract.py": "33e4b1b253c65ddea186ab54a36190d2d2e37362defa6e099eb8100f7a37ac35",
+    "tests/test_summary.py": "f37b6e77b205fbee0371df5dcc655d25163629f56374aa63bfcc6028a87e539b",
+    "agents/openai.yaml": "8298bc617d2a577dc08a92d6f3e4918f1337eabe4d8b5f98a0765f5a9d4a06e6",
+    "scripts/analyze_portfolio.py": "60f2e8e6e672f869c7d4f8c1bf39d943f30f1be48a1f015db6e5c720ed4530b5",
+    "scripts/validate_result.py": "ab2fab7b81a346440d5b1e2f30f53b3ad98455ffc06db25f3d35af76c210f3ab",
+    "scripts/render_report.py": "206eec471374d9580ec79903c407b2d1cc1cfd25fd4a9a30766f6beb614c0892",
+    "assets/data-sources.example.json": "35293fecbac4ed84d1e652202fff20fa75674b2bce8631bccccf6edb815be981",
+    "assets/portfolio.example.json": "563c6aac8a3df7f0fc97c068e359d7f4f51374e6cac13368a4250bfaa89ee5dc",
+    "assets/report.html": "2b46717199ef44f90336b194f8fafb07eda9a1847a73ccc3d5d778d0fd78cb54"
+  },
+  "data_access_changes": {
+    "SKILL.md": [
+      {
+        "old": "首次配置、换电脑或云端部署时读[数据接入](references/data-access.md)。使用已有Python环境、requirements.txt所列依赖和独立的data-sources.json。已有可用配置时直接使用，不重复询问。\n\n云端连接未提供时，说明所缺读取配置；不得声称已部署。无Python执行能力或无法访问真实数据时，说明具体缺项，停止生成结论；不得用示例数据、旧报告或估算替代。\n\n",
+        "new": "先读[数据接入](references/data-access.md)。使用已有Python环境和requirements.txt所列依赖。未明确提供离线来源时，先调用 XYQuant MCP 的 `query_strategy_research(dataset=\"fund_portfolio_characteristics\", metric=\"catalog\")` 确认当前两文件版本；按接入说明复用已校验文件，或以该 version 获取 files 并下载。将接入脚本返回的 config 路径传给下方原版入口；分析、校验和交付流程保持不变。\n\nMCP 未连接或授权失效时使用客户端原生授权入口，完成后重试。无Python执行能力或无法访问真实数据时，说明具体缺项，停止生成结论；不得用示例数据、旧报告或估算替代。用户明确提供本地 data-sources.json 时可直接走离线模式。\n\n"
+      }
+    ],
+    "references/data-access.md": [
+      {
+        "old": "## 本地或下载后的文件",
+        "new": "## XYQuant MCP 取数\n\n插件默认从 XYQuant 获取两个原始文件。数据文件留在服务端维护，Skill 不包含数据或账户凭据。此下载适配使用 Python 3.9+；本地计算仍使用原版 `requirements.txt`。\n\n1. 调用 `query_strategy_research(dataset=\"fund_portfolio_characteristics\", metric=\"catalog\")`，取得两文件的名称、大小、SHA256 和共同 `version`。每次分析前核对当前目录版本，不把旧缓存当成最新数据。\n2. 将无凭据的 catalog 响应写入标准输入运行：\n\n```text\npython \"<skill_dir>/scripts/mcp_inputs.py\" check --project \"<当前项目绝对路径>\"\n```\n\n返回 `status=ready` 时直接使用其 `config`。返回 `status=download_required` 时，用目录返回的 `version` 调用 `query_strategy_research(dataset=\"fund_portfolio_characteristics\", metric=\"files\", version=\"<version>\")`。\n\n3. 将 files 的结构化响应通过标准输入交给以下命令；不要把 ticket、API Key 或 OAuth token 写入命令行、持久文件、报告或插件配置：\n\n```text\npython \"<skill_dir>/scripts/mcp_inputs.py\" save --project \"<当前项目绝对路径>\"\n```\n\n客户端不能直接传标准输入时，先启动下方一次性本机接收器，再通过客户端的 HTTP 能力向 `http://127.0.0.1:<port>/mcp-job` POST 完整的 files JSON，设置 `Content-Type: application/json` 和 `X-XYQuant-Local: <local_nonce>`。port 与 local_nonce 来自接收器首行；接收器末行 `status=ready` 才表示完成。只监听回环地址并在本次处理后退出。\n\n```text\npython \"<skill_dir>/scripts/mcp_inputs.py\" receive --project \"<当前项目绝对路径>\"\n```\n\n4. 将返回的 `config` 作为 `analyze_portfolio.py --config` 参数，其余运行、校验和交付遵守 SKILL.md。不要自行转换、筛选 H5 或修改原工作簿。\n\n本地文件复用于 `xyquant-data/inputs/fund-portfolio-characteristics/current/`，不按分析任务复制底层数据。下载逐块写入临时目录并核验大小、SHA256 与文件格式；两文件均通过后替换当前缓存，失败保留旧缓存，正常结束清理临时文件。manifest 和 data-sources.json 不保存凭据。相同项目内不要在分析进行中刷新该缓存；不同分析结果各用独立输出目录。\n\nfiles 凭据有效期为15分钟，过期重新获取；收到 `version_changed` 则从 catalog 重新开始，不能混用两个版本。已连接 MCP 的同一账号需具备研究读取权限；原始文件下载沿用该授权，不能绕过授权读取其他路径。\n\n## 本地或下载后的文件"
+      },
+      {
+        "old": "当前未配置任何真实云端服务器，支持URL不代表已完成用户云端权限部署。",
+        "new": "XYQuant 接入使用上面的 MCP 下载适配；本节 HTTPS 与环境变量仅适用于用户自行提供的来源，不适用于 XYQuant-Data 临时凭据。"
+      }
+    ]
+  }
+}
