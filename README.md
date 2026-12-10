@@ -60,37 +60,9 @@ A 类网下打新测算使用 [ipo-return-calculator](plugins/xyquant/skills/ipo
 
 基金持仓与行业超低配分析使用 [fund-holdings-allocation-research](plugins/xyquant/skills/fund-holdings-allocation-research/SKILL.md)：`query_fund_holdings_data` 按基金和报告期返回原始资料、完整持仓及季度重仓股，行业分类与指数成分复用 `query_index_allocation_data`。本地按原版处理份额映射、披露时点、股票资产口径、行业超低配及跨期变化，交付文字、表格、PNG 和结果 JSON。仅查询所需数据行，临时格式转换完成后清理，不下载基金全库。
 
-## 基础数据与本地目录
-
 指标背离有效性观察与回测使用 [indicator-divergence-backtest](plugins/xyquant/skills/indicator-divergence-backtest/SKILL.md)：读取用户两份CSV／Excel或同表两列指标，支持日、周、月及混合频率、可用时间与披露滞后，按指定均线和区间回测股债、大小盘、价值成长与31个行业，交付交互HTML、Excel底稿和结果JSON。行情通过 `query_market_observation(dataset="financing_turnover_divergence")` 获取，计算和报告生成在本地完成；融资余额与沪深成交额保留为内置演示。需要 Python 3.11+，依赖见技能内 `requirements.txt`。按日期查询直接返回原始值；完整回测通过同一工具的 `metric="download"` 获取五份CSV，服务器共享缓存固定一小时。本地输入保存在 `xyquant-data/inputs/divergence/current/`，格式转换只在同目录准备内置指标和版本信息，更新覆盖，临时下载文件完成后清理。
-
-四个业务 Skill 将缓存、用户输入和结果放在项目的 `xyquant-data/` 内。基础数据严格读取 `xyquant-data/inputs/datasets/<数据集>/` 下的文件及对应 `manifest.json`：`adjusted-prices`、`trading-calendar`、`listed-history`、`attribution-market`、`barra-exposures`、`industry-classification`。具体计算按需要读取其中的数据集。
-
-RankIC 基础数据通过 `query_rankic_data` 下载；归因基础数据通过 `query_stock_data` 分成市场、暴露、日历、行业四包，持仓包独立提供。公共下载器校验后直接放入项目基础数据目录，详细流程见[基础数据下载](plugins/xyquant/references/datasets.md)。服务器按需生成每包、共享固定一小时，到期清理；客户端下载临时文件在完成后清理。因子查询、导出和既有持仓取数继续使用现有 MCP。数据文件、用户输入和授权凭据不进入插件包。
-
-期货查询行缓存在 `xyquant-data/inputs/futures/queries/`，四个 Skill 共用；必要表转换为 `xyquant-data/inputs/futures/queried/` 中的一份输入，结果在 `xyquant-data/results/futures/`。指数行业配置仅查询所需指数和月份，缓存位于 `xyquant-data/inputs/index-allocation/queries/`。这些查询不生成服务器下载包。
-
-通用因子下载保存在 `downloads/factors/`；四个业务 Skill 使用自己的 `xyquant-data/mcp-cache/` 缓存。客户端应按对应 Skill 的接收命令保存下载任务。
-
-当前插件加载 `xyquant-login`、`factor-download`、`portfolio-attribution`、`factor-rankic`、`stock-holding-diagnosis`、`factor-synthesis`、`futures-member-diagnosis`、`futures-strategy-comparison`、`equity-basis-analysis`、`equity-relative-value`、`ipo-return-calculator`、`cross-asset-market-review`、`single-asset-lppls`、`etf-index-allocation-research`、`fund-quarterly-viewpoint-analysis`、`active-equity-fund-visuals` 、`indicator-divergence-backtest`、`a-share-industry-capital-flow-monitor` 、`industry-rotation-backtest` 、`fixed-income-plus-return-contribution-analysis` 和 `fund-holdings-allocation-research`。
-
-通用因子保留目录、预览和导出四个工具，`get_export` 增加可选的文件下载凭据；策略与团队介绍统一使用 `query_strategy_research`，市场信号继续使用 `query_market_signals`。科技策略知识及策略个股因子值接口开发阶段暂不开放。
-
-## 维护
-
-启用的 Skill 放在 `plugins/xyquant/skills/<名称>/` 中。公共数据模块位于插件根目录，业务下载辅助代码位于 `plugins/xyquant/shared/`。归档 Skill 位于仓库根目录的 `disabled-skills/`，不进入插件包；旧期货会员持仓入口归档于 `disabled-skills/futures-member-position-analysis-20261208/`；本次替换前的三个完整 Skill 位于 `disabled-skills/czx-pre-replacement-20261125/`。
-
-```sh
-python3 -m pip install -r plugins/xyquant/skills/factor-rankic/requirements.txt -r plugins/xyquant/skills/factor-synthesis/requirements.txt -r plugins/xyquant/skills/portfolio-attribution/requirements.txt -r plugins/xyquant/skills/stock-holding-diagnosis/requirements.txt
-python3 -B -m unittest discover -s tests
-python3 -B -m unittest discover -s plugins/xyquant/skills/portfolio-attribution/tests
-python3 scripts/package.py
-```
-
-安装包和 SHA-256 校验文件输出到 `dist/`。
-
-期货与指数行业配置的 Skill 和直接 MCP 调用统一按条件查询数据行，使用版本固定的分页返回，不打包。Skill 接收完整所需数据后，在本地执行计算、归因对账和图表输出。
 
 基金季报观点研究使用 [fund-quarterly-viewpoint-analysis](plugins/xyquant/skills/fund-quarterly-viewpoint-analysis/SKILL.md)：`query_fund_quarterly_reports` 按基金、季度、基金类型或对应季度经理直接返回完整原文，不生成下载包。Skill 按原版执行观点提取、跨期与多产品比较，并在本地交付离线 HTML、Markdown 或 Excel/CSV；本地 SQLite 只接收所需数据，季度数量自动识别。
 
 主动权益基金画像使用 [active-equity-fund-visuals](plugins/xyquant/skills/active-equity-fund-visuals/SKILL.md)：`query_active_equity_data` 按基金、日期和数据类别直接返回净值、历史分类、年度/月度记录、行业配置、重仓、概念及观点原文。原版提取与出图脚本在本地完成自定义区间排名、情景统计及 HTML、PNG、CSV 交付，不下载全库。
+
