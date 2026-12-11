@@ -1,0 +1,5 @@
+- insert:
+    - id: xyquant-skills
+      name: ./skills.mjs
+    - id: xyquant-mcp
+      name: ./mcp.mjs

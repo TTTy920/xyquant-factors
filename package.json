@@ -1,0 +1,34 @@
+{
+  "name": "xyquant",
+  "version": "0.4.0-rc.42",
+  "description": "XYQuant skills and authorized research data for DeepSeek Harness.",
+  "type": "module",
+  "license": "MIT",
+  "author": {
+    "name": "XYQuant"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TTTy920/xyquant-factors.git"
+  },
+  "engines": {
+    "node": ">=24.9.0",
+    "dsh": ">=0.2.2-rc.5 <0.3.0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-skill-filesystem": ">=0.2.2-rc.5 <0.3.0"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-skill-filesystem": {
+      "optional": true
+    }
+  },
+  "files": [
+    "plugins/xyquant/"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./plugins/xyquant/harness/cordis.patch.yml"
+    }
+  }
+}

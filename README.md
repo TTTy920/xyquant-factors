@@ -14,6 +14,18 @@
 
 四个业务 Skill 需要 Python 3.10 或以上，各自依赖位于 `plugins/xyquant/skills/<名称>/requirements.txt`。
 
+## DeepSeek Harness
+
+在 Harness 的插件安装入口添加本仓库，或用 CLI 安装到自己的 profile：
+
+```sh
+dsh plugin --profile <你的profile名称> add -w github:TTTy920/xyquant-factors#feature/direct-mcp
+```
+
+仓库根目录和独立插件包均提供 `dsh.bundle` 声明，统一加载现有 `skills/` 和 XYQuant MCP。适配要求 Harness 0.2.2-rc.5 或以上的 0.2.x 版本，命令行运行需要 Node.js 24.9+。无需为各个 Skill 增加 Harness 配置，也无需运行安装时构建脚本。
+
+支持 MCP OAuth 的 Harness 会在 XYQuant 插件页提供“登录 XYQuant”，由网站完成账号授权并由 Harness 保存凭据。尚不支持 MCP OAuth 的版本（例如 0.2.2-rc.5）使用凭据名 `XYQUANT_API_KEY`；在 Harness 凭据管理中设置，或通过启动 Harness 的进程环境传入。密钥来自 XYQuant 网站个人空间，不写入插件文件。没有连接数据服务时，独立的本地技能仍可加载。
+
 ## 网站入口
 
 [研究网站](https://47.103.215.251/factors/preview/) · [个人空间](https://47.103.215.251/factors/preview/#personal-space) · [因子下载与最近导出](https://47.103.215.251/factors/preview/#factor-download) · [注册账号](https://47.103.215.251/factors/preview/register.html) · [接入说明](https://47.103.215.251/factors/preview/#plugin)
