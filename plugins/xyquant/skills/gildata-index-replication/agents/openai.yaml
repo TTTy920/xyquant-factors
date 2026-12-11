@@ -1,0 +1,4 @@
+interface:
+  display_name: "聚源指数复制"
+  short_description: "使用授权聚源数据复制指数并检查持仓偏差、权重差异和净值跟踪误差"
+  default_prompt: "用 $gildata-index-replication 复刻 930939，比较官方持仓复放与规则复现。"

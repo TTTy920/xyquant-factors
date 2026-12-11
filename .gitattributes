@@ -15,3 +15,4 @@ plugins/xyquant/skills/fund-holdings-allocation-research/** -text whitespace=cr-
 
 # Preserve supplied skill files byte-for-byte on every host.
 plugins/xyquant/skills/fund-portfolio-characteristics/** -text whitespace=cr-at-eol
+plugins/xyquant/skills/gildata-index-replication/** -text whitespace=cr-at-eol
