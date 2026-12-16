@@ -13,7 +13,10 @@ import urllib.error
 import urllib.request
 import zipfile
 
-from download_data import NoRedirect, ORIGIN
+ORIGIN = 'https://47.103.215.251'
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise ValueError('数据地址发生重定向，请重新查询任务')
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from xyquant_data import ORIGINAL_CACHE, check_kind, data_path
