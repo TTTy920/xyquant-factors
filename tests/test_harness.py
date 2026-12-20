@@ -13,9 +13,9 @@ PLUGIN = ROOT / 'plugins' / 'xyquant'
 
 class HarnessPackageTests(unittest.TestCase):
     def test_repository_and_portable_packages_resolve_the_same_bundle(self):
-        version = json.loads((PLUGIN / 'plugin.json').read_text())['version']
+        version = json.loads((PLUGIN / 'plugin.json').read_text(encoding='utf-8'))['version']
         for directory in (ROOT, PLUGIN):
-            manifest = json.loads((directory / 'package.json').read_text())
+            manifest = json.loads((directory / 'package.json').read_text(encoding='utf-8'))
             self.assertEqual((manifest['name'], manifest['version']), ('xyquant', version))
             patch = directory / manifest['dsh']['bundle']['patch']
             self.assertEqual(patch.resolve(), (PLUGIN / 'harness/cordis.patch.yml').resolve())

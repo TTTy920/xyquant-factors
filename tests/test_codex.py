@@ -47,8 +47,9 @@ class CodexDiscoveryTest(unittest.TestCase):
                 result = send("plugin/read", {"pluginName":"xyquant", "marketplacePath":
                               str(ROOT / ".agents/plugins/marketplace.json")}, 2)["plugin"]
                 self.assertEqual(result["mcpServers"], ["xyquant"])
-                self.assertEqual({"xyquant:factor-download", "xyquant:portfolio-attribution", "xyquant:xyquant-login", "xyquant:factor-rankic", "xyquant:stock-holding-diagnosis", "xyquant:factor-synthesis", "xyquant:futures-member-diagnosis", "xyquant:futures-strategy-comparison", "xyquant:equity-basis-analysis", "xyquant:equity-relative-value", "xyquant:ipo-return-calculator", "xyquant:cross-asset-market-review", "xyquant:single-asset-lppls", "xyquant:etf-index-allocation-research", "xyquant:fund-quarterly-viewpoint-analysis", "xyquant:active-equity-fund-visuals", "xyquant:indicator-divergence-backtest", "xyquant:a-share-industry-capital-flow-monitor", "xyquant:industry-rotation-backtest", "xyquant:fixed-income-plus-return-contribution-analysis", "xyquant:fund-holdings-allocation-research", "xyquant:fund-portfolio-characteristics"},
-                                 {s["name"] for s in result["skills"]})
+                expected = {"xyquant:" + file.parent.name for file in
+                            (ROOT / "plugins/xyquant/skills").glob("*/SKILL.md")}
+                self.assertEqual(expected, {s["name"] for s in result["skills"]})
             finally:
                 proc.terminate()
                 try:

@@ -4,7 +4,9 @@
 
 ## 安装与授权
 
-下载开发分支的仓库 ZIP 并解压，或在本地检出 `feature/direct-mcp`。在客户端添加本地插件市场时，选择解压后含有 `.agents/` 和 `plugins/` 的目录，再安装 **xyquant**。支持指定 Git 分支的客户端也可以直接添加该分支。[下载开发分支 ZIP](https://github.com/TTTy920/xyquant-factors/archive/refs/heads/feature/direct-mcp.zip)
+添加 Git 插件市场时，使用 `https://github.com/TTTy920/xyquant-factors.git` 或备用地址 `https://gitee.com/xyquant/xyquant.git`，再安装 **xyquant**。这两个地址使用同一个默认分支 `feature/direct-mcp`。更新前先刷新插件市场。
+
+也可以[下载最新正式版插件市场 ZIP](https://github.com/TTTy920/xyquant-factors/releases/latest/download/xyquant-marketplace.zip)，解压后选择含有 `.agents/` 和 `plugins/` 的目录添加本地市场。使用 ZIP 安装时，更新请重新下载并解压新版。[发布页](https://github.com/TTTy920/xyquant-factors/releases/latest)还提供仅包含单个插件的 `xyquant-版本号.zip` 和两份 SHA-256 校验文件。
 
 在 Codex 桌面端打开「插件」添加市场后安装。在 WorkBuddy 打开「插件市场」，添加市场来源并安装。Claude Code 可在 `/plugin` 中添加本地仓库目录并安装 `xyquant@xyquant`。解压的插件包本身包含清单、连接配置和全部 Skill。
 
