@@ -13,6 +13,7 @@ from zipfile import ZipFile
 
 import pyarrow as pa
 import pyarrow.parquet as pq
+from diagnosis_report import render
 from news_context import read_payload, recent_news
 
 
@@ -24,6 +25,11 @@ FACTORS = {
 }
 STRATEGIES = ("300增强", "xgb500增强", "xgb1000增强", "xgb2000增强")
 POLICY = "four-factor-30pct-v1"
+DIAGNOSIS_BOUNDARY_NOTE = (
+    "本分区仅基于 4 个固定因子（ROE_TTM、EP_TTM、CloseTrend_240D_Reg、Amount_20D_Avg）的全市场 30% 机械分档"
+    "（规则 four-factor-30pct-v1）、预置策略两期历史持仓与已核实公开事件，独立于个股深度研究画像与风险清单；"
+    "未纳入其余研究因子、行业同行排名或融资余额，不构成综合买卖评分或投资建议；四因子规则尚未经过收益回测。"
+)
 MAX_AGE_DAYS = 7  # calendar days, in Asia/Shanghai; never guessed from stale market calendars
 MAX_FACTOR_BYTES = 16 * 1024 * 1024
 SHANGHAI = timezone(timedelta(hours=8))
@@ -139,7 +145,7 @@ def factor_ranks(archive, stock, day):
                 raise DataError("因子压缩包含未预期的 Parquet 文件")
             f = expected[entry.filename]
             with bundle.open(entry) as member:
-                table = pq.ParquetFile(BytesIO(member.read())).read(use_threads=False)
+                table = pq.read_table(BytesIO(member.read()))
             tables[f] = rank_panel(table, stock, day, FACTORS[f])
     if set(tables) != set(FACTORS):
         raise DataError("因子压缩包未包含全部四个因子文件")
@@ -185,22 +191,137 @@ def summarize_holdings(holdings):
     }
 
 
+def rank_from_panel_dict(panel, excluded_non_a, stock, direction):
+    """Rank one stock from an already-verified same-day A-share panel dict using identical diagnosis rules."""
+    if direction not in ("ascending", "descending"):
+        raise DataError("因子排序方向不受支持")
+    seen = set()
+    values = {}
+    a_rows = 0
+    for raw, value in panel.items():
+        code = normalize_code(raw)
+        if code:
+            seen.add(code)
+        if a_share(code):
+            a_rows += 1
+            if value is not None and math.isfinite(value):
+                values[code] = float(value)
+    value = values.get(stock)
+    n = len(values)
+    row = {
+        "direction": direction, "value": value, "rank": None, "band": None,
+        "top_position_pct": None, "tie_count": None, "valid_count": n,
+        "missing_count": a_rows - n,
+        "excluded_non_a": int(excluded_non_a or 0),
+        "status": "valid" if value is not None else "no_finite_value" if stock in seen else "not_in_export",
+    }
+    if value is not None:
+        better = sum(v > value for v in values.values()) if direction == "descending" else sum(v < value for v in values.values())
+        tied = sum(v == value for v in values.values())
+        row.update(rank=better + 1, tie_count=tied)
+        if n >= 2:
+            pos = Fraction(2 * better + tied - 1, 2 * (n - 1))
+            row["top_position_pct"] = round(float(pos * 100), 4)
+            row["band"] = "top" if pos <= Fraction(3, 10) else "bottom" if pos >= Fraction(7, 10) else "middle"
+    return row
+
+
+def evaluate_diagnosis_from_panels(
+    stock,
+    as_of,
+    factor_day,
+    panels,
+    non_a_counts,
+    *,
+    project=None,
+    attribution_version=None,
+    manifest_sha256=None,
+    strategies=STRATEGIES,
+    holdings_catalog=None,
+    news=None,
+    factor_error=None,
+):
+    """Evaluate four-factor diagnosis, two-period strategy holdings, and verified news from shared panels."""
+    from sources import CACHE_ERRORS, AttributionCache, catalog_coverage, empty_holding, holding_changes
+
+    selected_strategies = tuple(dict.fromkeys(strategies or STRATEGIES))
+    for name in selected_strategies:
+        if name not in STRATEGIES:
+            raise DataError(f"不支持的策略名称：{name}")
+    attribution_args = (attribution_version, manifest_sha256)
+    if any(attribution_args) and not all(attribution_args):
+        raise DataError("归因需同时提供版本和清单 SHA-256")
+
+    coverage = catalog_coverage(holdings_catalog, selected_strategies, as_of, *attribution_args)
+    errors, ranks, holdings = {}, {}, {}
+
+    if factor_error:
+        errors["factors"] = factor_error
+    elif panels:
+        missing_four = []
+        for fname, direction in FACTORS.items():
+            if fname in panels and panels[fname] is not None:
+                ranks[fname] = rank_from_panel_dict(panels[fname], (non_a_counts or {}).get(fname, 0), stock, direction)
+            else:
+                missing_four.append(fname)
+        if not ranks:
+            errors["factors"] = "没有取得已校验的四因子同日截面导出"
+        elif missing_four:
+            errors["factors"] = "四因子截面缺少以下因子导出：" + "、".join(missing_four)
+    else:
+        errors["factors"] = "没有取得已校验的同日因子导出"
+
+    if all(attribution_args):
+        if project is None:
+            errors["holdings"] = "归因清单或持仓缓存不可用"
+        else:
+            try:
+                cache = AttributionCache(project, *attribution_args)
+                for name in selected_strategies:
+                    try:
+                        holdings[name] = holding_changes(*cache.strategy(name), stock, as_of)
+                        holdings[name]["snapshot_summary_available"] = cache.snapshot_summary_available
+                    except (DataError, *CACHE_ERRORS):
+                        errors[name] = "策略权重或快照不可用"
+            except (DataError, *CACHE_ERRORS):
+                errors["holdings"] = "归因清单或持仓缓存不可用"
+    else:
+        errors["holdings"] = "没有取得已校验的归因数据版本"
+
+    holdings = {
+        name: {
+            **holdings.get(name, empty_holding("catalog_only" if name in coverage else "not_available")),
+            "catalog_coverage": coverage.get(name),
+        }
+        for name in selected_strategies
+    }
+    res = report(stock, as_of, factor_day if ranks else None, ranks, holdings, errors, news)
+    res["boundary_note"] = DIAGNOSIS_BOUNDARY_NOTE
+    return res
+
+
 def report(stock, as_of, factor_day, ranks, holdings, errors, news=None):
     verdict = decision(ranks, factor_day, as_of)
+    events = recent_news(news, stock, as_of)
     any_result = any(row["rank"] is not None for row in ranks.values()) or any(
         row["current"] or row["reported_observations"] for row in holdings.values()
     )
     complete = not errors and verdict["status"] != "insufficient_data" and all(
         row["status"] == "compared" and not row["skipped_snapshot_dates"] for row in holdings.values()
     )
-    return {
-        "status": ("success" if complete else "partial_success") if any_result else "no_result",
+    status = "no_result"
+    if any_result or events["items"]:
+        status = "success" if complete and any_result else "partial_success"
+    result = {
+        "status": status,
         "stock": stock, "as_of": as_of.isoformat(), "factor_date": factor_day.isoformat() if factor_day else None,
         "universe": "authorized_export_a_share_codes_not_verified_all_a",
         "ranks": ranks, "holding_decision": verdict, "holdings": holdings,
         "holdings_role": "historical_reference", "holdings_summary": summarize_holdings(holdings),
-        "news": recent_news(news, stock, as_of), "errors": errors,
+        "news": events, "errors": errors,
     }
+    result["report_markdown"] = render(result, FACTORS)
+    return result
 
 
 def main(argv=None):
@@ -218,7 +339,7 @@ def main(argv=None):
     parser.add_argument("--strategy", choices=STRATEGIES, action="append", help="repeatable; default all four")
     stdin = parser.add_mutually_exclusive_group()
     stdin.add_argument("--news-stdin", action="store_true", help=argparse.SUPPRESS)
-    stdin.add_argument("--context-stdin", action="store_true", help="read optional MCP holdings catalog JSON from stdin")
+    stdin.add_argument("--context-stdin", action="store_true", help="read holdings_catalog and host-verified news as UTF-8 JSON")
     args = parser.parse_args(argv)
     result, code = {}, 2
     try:
@@ -238,9 +359,13 @@ def main(argv=None):
         factor_day = iso_date(args.factor_date) if args.factor_date else None
         if factor_day and factor_day > as_of:
             raise DataError("因子截面不能晚于查询日期")
-        context = read_payload(sys.stdin.buffer) if args.context_stdin else {}
-        if args.news_stdin or "news" in context:
-            raise DataError("当前数据来源规则不接收网页或外部新闻")
+        context = {}
+        if args.context_stdin or args.news_stdin:
+            try:
+                body = read_payload(sys.stdin.buffer)
+                context = {"news": body} if args.news_stdin else body
+            except ValueError:
+                context = {"news": {}}
         strategies = tuple(dict.fromkeys(args.strategy or STRATEGIES))
         coverage = catalog_coverage(context.get("holdings_catalog"), strategies, as_of, *attribution_args)
         errors, ranks, holdings = {}, {}, {}
@@ -271,8 +396,7 @@ def main(argv=None):
                    "catalog_coverage": coverage.get(name)}
             for name in strategies
         }
-        result = report(stock, as_of, factor_day if ranks else None, ranks, holdings, errors, None)
-        result["news"]["status"] = "disabled_by_source_policy"
+        result = report(stock, as_of, factor_day if ranks else None, ranks, holdings, errors, context.get("news"))
         code = 2 if result["status"] == "no_result" else 0
     except DataError as exc:
         result = {"status": "error", "message": str(exc)}

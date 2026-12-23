@@ -13,6 +13,7 @@ HOLDINGS_INPUTS = ("inputs", "holdings")
 RANKIC_RESULTS = ("results", "rankic")
 SYNTHESIS_RESULTS = ("results", "factor-synthesis")
 ATTRIBUTION_RESULTS = ("results", "portfolio-attribution")
+RESEARCH_RESULTS = ("results", "stock-research")
 
 
 class DataPathError(ValueError):

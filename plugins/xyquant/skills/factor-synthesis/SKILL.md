@@ -11,14 +11,14 @@ description: 按用户明确指定的 2–10 个 XYQuant 因子计算复合因�
 
 ## 授权与同日导出
 
-1. 用当前宿主授权的 **XYQuant MCP**；没有连接时按 [xyquant-login](../xyquant-login/SKILL.md) 选择宿主的登录方式（OpenCode 用 `/mcps`）。不用 SSH、网页账号或历史本地样例代替 MCP 授权。账号切换或权限丢失后，不把原账号缓存当作本次授权数据。
+1. 使用当前客户端已授权的 **XYQuant MCP**。尚未连接或授权过期时，使用客户端原生 MCP OAuth 入口。Codex 按插件提示连接，或在已配置 `xyquant` 时执行 `codex mcp login xyquant`。Claude Code 使用 `/mcp`，WorkBuddy 使用连接器管理，OpenCode 使用 `/mcps`。不用 SSH、网页账号或历史本地样例代替 MCP 授权。账号切换或权限丢失后，不把原账号缓存当作本次授权数据。
 2. 对每个已确认的 ID 查询目录，核对原定义、覆盖、授权日期和方向；`降序` 对应 `descending`，值大优先；`升序` 对应 `ascending`，值小优先。目录没给方向时向用户确认，不猜；运行传 `--direction ID=unspecified --override-direction ID=<用户确认方向>`，报告注明目录没有方向。只有用户要求才能改用不同方向。自定义权重须覆盖全部指定因子，用非负数且格式统一；零明确表示不启用，至少保留两项，不把零权重因子纳入导出或交集。
 3. 若选择 RankIC 定权，先确定候选合成日，按下节训练并确定启用因子。若未指定日期，从目录覆盖、授权末期和上海时间今天的最早值开始，核对启用因子同一天是否都有数据。可用 `preview_factor` 确认日期存在，默认候选找不到共同数据时在最近 7 个自然日内回查，不用预览结果打分。用户指定的日期没有共同数据时直接说明，不悄悄改日。不把不同日期拼为截面。候选日变化时，用实际合成日重新核对历史定权，可复用合格报告。
 4. 对所有启用因子发一次 `create_export(factors=[...], start=T, end=T, request_id=<UUID>)`。默认不传 `codes`；仅在用户指定**比较池**时传该池的规范代码（最多 1000，以服务器实际限制为准），不是 `--stock` 的目标代码。按服务建议查询 `get_export`，同一任务网络重试复用编号。就绪后 `get_export(job_id=..., include_download=true)`，只在可信层交接短期票据。下载失败或授权范围有歧义时不扩大、拼接不同授权或用预览顶替。
 
 ## 安全交接和本地执行
 
-Python 3.10+，安装 [requirements.txt](requirements.txt)。已有可信非回显 stdin 的宿主将实际就绪任务 JSON 作为数据传给 `synthesis_transfer.py save`，不放进聊天、命令行参数、日志、脚本字符串或文件。OpenCode 可用同机 [单次回环交接说明](../stock-holding-diagnosis/references/host-transfer.md) 的同一协议：将命令换成 `synthesis_transfer.py receive --job <任务ID> --project <项目绝对路径>`（**不带 `--kind`**），在同一次 Code Mode 调用取 `get_export(..., include_download=true)` 并 POST，不返回票据。`202` 仅表示接受交接，须等下载器结束并确认 `ready`。没有安全交接能力就报告阻塞，不输出凭据。
+Python 3.10+，安装 [requirements.txt](requirements.txt)。已有可信非回显 stdin 的宿主将实际就绪任务 JSON 作为数据传给 `synthesis_transfer.py save`，不放进聊天、命令行参数、日志、脚本字符串或文件。OpenCode 可用同机 [单次回环交接说明](../stock-research/references/host-transfer.md) 的同一协议：将命令换成 `synthesis_transfer.py receive --job <任务ID> --project <项目绝对路径>`（**不带 `--kind`**），在同一次 Code Mode 调用取 `get_export(..., include_download=true)` 并 POST，不返回票据。`202` 仅表示接受交接，须等下载器结束并确认 `ready`。没有安全交接能力就报告阻塞，不输出凭据。
 
 ```text
 python <本Skill>/scripts/synthesis_transfer.py save --job <任务ID> --project <已有项目绝对路径>

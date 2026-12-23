@@ -39,7 +39,7 @@ class PackageTest(unittest.TestCase):
             self.assertEqual(portable["type"], "streamable-http")
             self.assertEqual(portable["url"], servers["xyquant"]["url"])
             skills = {s.parent.name for s in (pkg / "skills").glob("*/SKILL.md")}
-            self.assertEqual(skills, {"factor-download", "portfolio-attribution", "xyquant-login", "factor-rankic", "stock-holding-diagnosis", "factor-synthesis", "futures-member-diagnosis", "futures-strategy-comparison", "equity-basis-analysis", "equity-relative-value", "ipo-return-calculator", "cross-asset-market-review", "single-asset-lppls", "etf-index-allocation-research", "fund-quarterly-viewpoint-analysis", "active-equity-fund-visuals", "indicator-divergence-backtest", "a-share-industry-capital-flow-monitor", "industry-rotation-backtest", "fixed-income-plus-return-contribution-analysis", "fund-holdings-allocation-research", "fund-portfolio-characteristics", "gildata-index-replication"})
+            self.assertEqual(skills, {"factor-download", "portfolio-attribution", "xyquant-login", "factor-rankic", "stock-research", "factor-screening", "factor-synthesis", "futures-member-diagnosis", "futures-strategy-comparison", "equity-basis-analysis", "equity-relative-value", "ipo-return-calculator", "cross-asset-market-review", "single-asset-lppls", "etf-index-allocation-research", "fund-quarterly-viewpoint-analysis", "active-equity-fund-visuals", "indicator-divergence-backtest", "a-share-industry-capital-flow-monitor", "industry-rotation-backtest", "fixed-income-plus-return-contribution-analysis", "fund-holdings-allocation-research", "fund-portfolio-characteristics", "gildata-index-replication"})
             skill_source = ROOT / "plugins/xyquant/skills/portfolio-attribution"
             skill_package = pkg / "skills/portfolio-attribution"
             for source in skill_source.rglob("*"):
@@ -53,7 +53,7 @@ class PackageTest(unittest.TestCase):
             for name in ("SKILL.md", "requirements.txt", "scripts/diagnosis.py", "scripts/sources.py",
                          "scripts/mcp_transfer.py", "scripts/news_context.py", "scripts/xyquant_cache.py",
                          "references/host-transfer.md", "references/holdings.md", "references/news.md"):
-                relative = Path("skills/stock-holding-diagnosis") / name
+                relative = Path("skills/stock-research") / name
                 self.assertEqual((pkg / relative).read_bytes(), (ROOT / "plugins/xyquant" / relative).read_bytes())
             self.assertFalse(any(name.endswith((".pqt", ".parquet")) for name in archive.namelist()))
             self.assertFalse(any("barra-attribution" in name or "strategy-attribution" in name for name in archive.namelist()))

@@ -1,6 +1,6 @@
 # xyquant
 
-在 Codex、WorkBuddy 或 Claude Code 中查询已授权的因子与策略资料，把选定的数据保存到当前项目，并在本地完成个股持有诊断、因子RankIC测试、多因子合成、组合风格与行业收益归因。Windows、macOS 和 Linux 共用同一份插件包。
+在 Codex、WorkBuddy 或 Claude Code 中查询已授权的因子与策略资料，把选定的数据保存到当前项目，并在本地完成个股研究与持仓诊断、因子 RankIC 测试、多因子合成、智能选股与历史回测、组合风格与行业收益归因。Windows、macOS 和 Linux 共用同一份插件包。
 
 ## 安装与授权
 
@@ -14,7 +14,7 @@
 
 插件已内置 [xyquant-login](plugins/xyquant/skills/xyquant-login/SKILL.md)。在使用数据的客户端说“帮我连接 XYQuant”即可；已有授权时可以直接查询。WorkBuddy 桌面用户若遇到 `invalid_target`，可说“用本地连接器授权 XYQuant”。这条可选路径需要 Python 3.9+ 和带 npm/npx 的 Node.js 20.18.1+，首次使用按提示把生成的 `xyquant-local` 配置添加到 WorkBuddy。
 
-四个业务 Skill 需要 Python 3.10 或以上，各自依赖位于 `plugins/xyquant/skills/<名称>/requirements.txt`。
+个股研究、智能选股等技能需要 Python 3.10 或以上，各自依赖位于 `plugins/xyquant/skills/<名称>/requirements.txt`。
 
 ## DeepSeek Harness
 
@@ -52,7 +52,9 @@ OAuth 连接通过客户端原生入口授权和管理；个人空间用于账�
 
 RankIC测试使用 `factor-rankic`：因子可以来自用户文件或 MCP 授权导出；复权价格、交易日历和历史在市状态来自项目基础数据目录。按日、周、月、季频计算，在本地交付 `report.md`、`rankic.xlsx` 和 `metadata.json`。
 
-个股持有诊断使用 `stock-holding-diagnosis`：通过现有 MCP 获取 ROE_TTM、EP_TTM、CloseTrend_240D_Reg、Amount_20D_Avg 四个因子的同日授权截面，以及四个预置策略的持仓和快照。在本地计算单只 A 股的因子排名与两期持仓变化，交付判断依据、因子排名、策略持仓三部分。
+[个股研究与持仓诊断](plugins/xyquant/skills/stock-research/SKILL.md)使用 `stock-research`，接替原有的个股持有诊断入口。`profile` 提供个股画像、申万一级同行比较和融资余额，`diagnosis` 查看四因子判断、四个预置策略的两期持仓变化和可核实的公告新闻。`full` 同时输出两部分，分别展示。还可用已保存的选股结果及其摘要追溯候选股和边界同分股的原榜排名与分项贡献。
+
+[智能多因子选股与历史回测](plugins/xyquant/skills/factor-screening/SKILL.md)使用 `factor-screening`，可在授权 A 股、自选股或历史指数成份中按原值和分位筛选，按方向和权重打分，导出候选名单及边界同分名单。区间回测沿用原选股规则，按[回测说明](plugins/xyquant/skills/factor-screening/references/backtest.md)选择严格时点缓存或历史观察模拟。
 
 多因子合成使用 `factor-synthesis`：用户指定2–10个因子，按因子方向计算同日共同样本的分位分数，支持等权、手动权重、历史RankIC均值或RankICIR权重。在本地交付 `scores.csv`、`report.md` 和 `metadata.json`。历史权重需要可比且覆盖足够历史期数的RankIC结果。
 

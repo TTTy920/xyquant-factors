@@ -1,0 +1,15 @@
+{
+  "date": "latest",
+  "pool": {"type": "authorized"},
+  "conditions": [
+    {"id": "ROE_TTM", "kind": "percentile", "op": ">=", "value": "70"},
+    {"id": "EP_TTM", "kind": "raw", "op": ">", "value": "0", "unit": "原始比值"}
+  ],
+  "score": [
+    {"id": "ROE_TTM", "direction": "descending", "weight": "60%"},
+    {"id": "EP_TTM", "direction": "descending", "weight": "40%"}
+  ],
+  "top": 10,
+  "minimum": 20,
+  "industry": "mcp-sw1"
+}

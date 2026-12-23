@@ -1,0 +1,24 @@
+{
+  "mode": "direct",
+  "target": {
+    "code": "000001.SZ",
+    "name": "示例公司A"
+  },
+  "date": "2026-12-18",
+  "industry": "mcp-sw1",
+  "factors": [
+    {"id": "ROE_TTM", "dimension": "profitability_cash"},
+    {"id": "CFROE_TTM", "dimension": "profitability_cash"},
+    {"id": "OCF2OperProfit_TTM", "dimension": "profitability_cash"},
+    {"id": "EP_TTM", "dimension": "valuation"},
+    {"id": "EP_TTM_Deducted", "dimension": "valuation"},
+    {"id": "InventoryTurnover", "dimension": "efficiency"},
+    {"id": "Revenue_TTM_YoY", "dimension": "growth"},
+    {"id": "Amount_20D_Avg", "dimension": "price_volume"},
+    {"id": "CloseTrend_240D_Reg", "dimension": "price_volume"},
+    {"id": "FloatCap", "dimension": "price_volume"}
+  ],
+  "peer_min_stocks": 20,
+  "market_min_stocks": 20,
+  "allow_private_upload": false
+}

@@ -1,0 +1,77 @@
+{
+  "securities": [
+    {"code": "000001.SZ", "name": "示例公司A", "source": "示例证券目录"}
+  ],
+  "catalog": {
+    "ROE_TTM": {
+      "id": "ROE_TTM",
+      "direction": "降序",
+      "description": "2 * 净利润_TTM / (股东权益合计_最新财报 + 股东权益合计_去年同期)",
+      "first_date": "2008-01-02",
+      "last_date": "2026-12-18"
+    },
+    "CFROE_TTM": {
+      "id": "CFROE_TTM",
+      "direction": "降序",
+      "description": "2 * 经营活动产生的现金流量净额_TTM / (股东权益合计_最新财报 + 股东权益合计_去年同期)",
+      "first_date": "2008-01-02",
+      "last_date": "2026-12-18"
+    },
+    "OCF2OperProfit_TTM": {
+      "id": "OCF2OperProfit_TTM",
+      "direction": "降序",
+      "description": "经营活动产生的现金流量净额_TTM / 营业利润_TTM",
+      "first_date": "2008-01-02",
+      "last_date": "2026-12-18"
+    },
+    "EP_TTM": {
+      "id": "EP_TTM",
+      "direction": "降序",
+      "description": "净利润(不含少数股东损益)_TTM / 总市值",
+      "first_date": "2008-01-02",
+      "last_date": "2026-12-18"
+    },
+    "EP_TTM_Deducted": {
+      "id": "EP_TTM_Deducted",
+      "direction": "降序",
+      "description": "扣除非经常性损益后净利润_TTM / 总市值",
+      "first_date": "2008-01-02",
+      "last_date": "2026-12-18"
+    },
+    "InventoryTurnover": {
+      "id": "InventoryTurnover",
+      "direction": "降序",
+      "description": "2 * 销售收入_TTM / (存货_最新财报 + 存货_去年同期)",
+      "first_date": "2008-01-02",
+      "last_date": "2026-12-18"
+    },
+    "Revenue_TTM_YoY": {
+      "id": "Revenue_TTM_YoY",
+      "direction": "降序",
+      "description": "营业收入_TTM/去年营业收入_TTM-1",
+      "first_date": "2008-01-02",
+      "last_date": "2026-12-18"
+    },
+    "Amount_20D_Avg": {
+      "id": "Amount_20D_Avg",
+      "direction": "升序",
+      "description": "过去20天日均成交额",
+      "first_date": "2008-01-02",
+      "last_date": "2026-12-18"
+    },
+    "CloseTrend_240D_Reg": {
+      "id": "CloseTrend_240D_Reg",
+      "direction": "升序",
+      "description": "过去240天的复权收盘价的变化率, 以回归方式计算",
+      "first_date": "2008-01-02",
+      "last_date": "2026-12-18"
+    },
+    "FloatCap": {
+      "id": "FloatCap",
+      "direction": "升序",
+      "description": "流通市值",
+      "first_date": "2008-01-02",
+      "last_date": "2026-12-18"
+    }
+  }
+}

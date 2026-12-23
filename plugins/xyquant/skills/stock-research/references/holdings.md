@@ -16,7 +16,7 @@
 
 ## 在已下载数据之外传入目录日期
 
-`--context-stdin` 只接收无凭据的 MCP 持仓目录，不能附加 `news`。`holdings_catalog` 使用本次 `query_stock_data(dataset="catalog")` 返回的 `original_attribution` 中这三个字段：`data_version`、`manifest_sha256`、`portfolios`。每个 `portfolios` 项只保留 `name`、`first_date`、`last_date`、`frequencies`。
+`--context-stdin` 可在同一对象中接收无凭据的 MCP 持仓目录和[已核实的公开新闻](news.md)。`holdings_catalog` 使用本次 `query_stock_data(dataset="catalog")` 返回的 `original_attribution` 中这三个字段：`data_version`、`manifest_sha256`、`portfolios`。每个 `portfolios` 项只保留 `name`、`first_date`、`last_date`、`frequencies`。
 
 ```text
 {"holdings_catalog": {"data_version": "...", "manifest_sha256": "...", "portfolios": [...]}}

@@ -5,7 +5,14 @@ description: 通过 XYQuant MCP 查询通用因子和策略研究资料，预览
 
 # 因子与策略资料
 
-使用当前客户端发现的 xyquant MCP 工具。首次连接、授权过期或登录失败时，按插件内的 [xyquant-login](../xyquant-login/SKILL.md) 在当前客户端完成授权，再继续原查询。密码和 OAuth 凭据由网站与客户端处理。权限、数据覆盖和研究资料以实际返回为准。
+使用当前客户端已授权的 XYQuant MCP 连接。首次连接、授权过期或登录失败时，通过当前客户端的原生 MCP OAuth 入口完成授权，再继续原查询。
+
+- Codex 按插件提示连接。已配置名为 `xyquant` 的服务时，也可执行 `codex mcp login xyquant`。
+- Claude Code 在 `/mcp` 中选择 `xyquant` 并按提示授权。
+- WorkBuddy 在连接器管理中连接或重新连接 `xyquant`。
+- OpenCode 在 `/mcps` 中连接 `xyquant`。
+
+密码和 OAuth 凭据由网站与客户端处理。权限、数据覆盖和研究资料以实际返回为准。
 
 ## 查询
 

@@ -10,7 +10,7 @@
    python -X utf8 <本Skill>/scripts/mcp_inputs.py save --project <已有项目绝对路径>
    ```
 
-   不把票据放进聊天、命令行参数、日志或文件。支持插件单次回环交接的宿主可用 `receive --project ...`；协议见 [交接说明](../../stock-holding-diagnosis/references/host-transfer.md)，命令替换为本技能的 `mcp_inputs.py receive`，不带 `--kind` 或 `--job`。等待实际 `ready`，HTTP 202 只表示接受交接。
+   不把票据放进聊天、命令行参数、日志或文件。支持插件单次回环交接的宿主可用 `receive --project ...`；协议见 [交接说明](../../stock-research/references/host-transfer.md)，命令替换为本技能的 `mcp_inputs.py receive`，不带 `--kind` 或 `--job`。等待实际 `ready`，HTTP 202 只表示接受交接。
 4. 下载器返回原始工作簿的本地 `path` 和 `version`，文件保存在项目 `xyquant-data/inputs/fund-return/固收+收益拆分-mcp.xlsx`。同版本校验通过时复用，更新时替换该受管理工作簿；不会按每次查询复制一份，也不使用其他项目或账号的缓存代替本次授权。来源记录不含凭据。
 5. 数据处理继续使用原版 `bootstrap.py`。同一源版本只建一次本地 SQLite，建议路径为 `xyquant-data/inputs/fund-return/derived/<version>/contributions.sqlite`，先创建其父目录。用户已要求开展该研究时，本地初始化属于任务范围，不重复请求授权：
 

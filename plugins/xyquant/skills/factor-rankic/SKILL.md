@@ -12,7 +12,7 @@ description: 用于因子 RankIC、rank information coefficient 或因子预测�
 1. 用户给因子名称或 ID 时，用 `query_factor_catalog` 查询并确认唯一 ID；中文名先按名称搜索，候选不唯一时让用户确认，不自行替换成相似因子。确认观测起止日期、日/周/月/季度、全 A 或自定义代码；只追问缺失项。默认每期至少 20 只有效股票，用户明确允许才可降至 3。
 2. 在 `xyquant-data/inputs/rankic/` 找到运行配置。**复权价、交易日历、全 A 历史在市只从 `xyquant-data/inputs/datasets/` 及各自扁平清单读取。** 核对代码范围、频率、观测窗口及下一期收益覆盖；需要补充基础数据时按[基础数据下载](../../references/datasets.md)使用 `query_rankic_data`，经校验放入上述目录；不回退其他行情或现成收益率。
 3. 用目录中的 ID 及授权区间，调用 `create_export(factors=[ID], start=..., end=..., request_id=...)` 导出**观测范围**的因子值，不为下一期卖出日另取因子值。自定义池传明确的规范化 `codes`，全 A 不传筛选。UUID 网络重试复用；用 `get_export` 等同一任务 `ready`。预览最多 50 行，只能确认存在，不能用于回测。
-4. 用 [factor-download](../factor-download/SKILL.md) 的授权流程。将 `get_export(include_download=true)` 的就绪任务作为数据，通过可信非回显 stdin 传给 `rankic_transfer.py save`。OpenCode 同机可用[既有单次回环交接](../stock-holding-diagnosis/references/host-transfer.md)，命令换成 `rankic_transfer.py receive --job <任务ID> --project <项目绝对路径>`，不传 `--kind`。在同一次 Code Mode 调用里取任务并直接交接，不输出票据、URL 或下载头；写入文件的是校验后的因子包及无凭据的任务范围。等待本地返回 `ready`，不能把 HTTP 202 当成已下载。
+4. 用 [factor-download](../factor-download/SKILL.md) 的授权流程。将 `get_export(include_download=true)` 的就绪任务作为数据，通过可信非回显 stdin 传给 `rankic_transfer.py save`。OpenCode 同机可用[既有单次回环交接](../stock-research/references/host-transfer.md)，命令换成 `rankic_transfer.py receive --job <任务ID> --project <项目绝对路径>`，不传 `--kind`。在同一次 Code Mode 调用里取任务并直接交接，不输出票据、URL 或下载头；写入文件的是校验后的因子包及无凭据的任务范围。等待本地返回 `ready`，不能把 HTTP 202 当成已下载。
 
 **MCP 提供因子值和基础数据，RankIC 在本地计算。** 基础数据必须通过授权下载、清单和文件校验后接入；`manifest.json` 的覆盖与已知缺口继续适用，不能以 `verified=true` 或归因包日历绕过。MCP 未授权、缺数或导出失败时如实说明，不偷偷改用本地因子。
 

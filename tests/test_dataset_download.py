@@ -89,6 +89,20 @@ class DatasetDownloadTests(unittest.TestCase):
         for p in self.project.rglob(transport.RECEIPT):
             self.assertNotIn('download', json.loads(p.read_text(encoding='utf-8')))
 
+    def test_screening_reuses_verified_rankic_snapshot_until_expiry(self):
+        with patch.object(sys, 'path', [str(PLUGIN / 'skills/factor-screening/scripts'), *sys.path]):
+            import backtest_market_bundle as market
+        with patch.object(market, 'transfer', side_effect=lambda job, target, jid: shutil.copyfile(self.archive, target)) as fetch:
+            received = market.save(self.project, encoded(self.job))
+            self.assertEqual(received['status'], 'ready', received)
+            self.assertEqual(market.save(self.project, encoded(self.job)), received)
+            self.assertEqual(fetch.call_count, 1)
+        project = Path(received['market_project'])
+        self.assertEqual(transport.status(project, self.job['dataset_ids'])['status'], 'ready')
+        with patch.object(time, 'time', return_value=self.bundle['expires_at'] + 1):
+            self.assertEqual(transport.status(project, self.job['dataset_ids'])['status'], 'refresh_required')
+            self.assertEqual(market.save(self.project, encoded(self.job))['status'], 'failed')
+
     def test_expired_server_receipt_requires_refresh(self):
         self.install()
         with patch.object(transport.time, 'time', return_value=self.bundle['expires_at']+1):

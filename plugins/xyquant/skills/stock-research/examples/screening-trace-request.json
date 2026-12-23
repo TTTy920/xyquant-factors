@@ -1,0 +1,10 @@
+{
+  "mode": "screening_trace",
+  "target": {
+    "code": "000001.SZ"
+  },
+  "industry": "mcp-sw1",
+  "peer_min_stocks": 20,
+  "market_min_stocks": 20,
+  "allow_private_upload": false
+}

@@ -10,7 +10,7 @@
    python -X utf8 <本Skill>/scripts/mcp_inputs.py save --project <已有项目绝对路径>
    ```
 
-   不把票据写入聊天、命令行参数、日志或文件。支持插件现有单次回环交接的宿主可用 `receive --project ...`；协议见 [交接说明](../../stock-holding-diagnosis/references/host-transfer.md)，接收命令改为本 Skill 的 `mcp_inputs.py receive`，不带 `--kind` 或 `--job`。等待实际返回 `ready`；HTTP 202 仅表示已接受交接。
+   不把票据写入聊天、命令行参数、日志或文件。支持插件现有单次回环交接的宿主可用 `receive --project ...`；协议见 [交接说明](../../stock-research/references/host-transfer.md)，接收命令改为本 Skill 的 `mcp_inputs.py receive`，不带 `--kind` 或 `--job`。等待实际返回 `ready`；HTTP 202 仅表示已接受交接。
 4. 下载器核对大小、SHA-256 和工作簿结构，返回本地 `path`。工作簿保存在项目 `xyquant-data/inputs/industry-rotation/资产配置-行业轮动.xlsx`。本次目录版本一致且文件校验通过时复用，更新时替换这一个受管理文件；失败不覆盖已有文件，也不静默回退旧数据。同目录来源记录不包含凭据。用户因子按原版参数读取，不复制进基础数据目录。
 5. 将返回的实际 `path` 传给原入口，先检查数据覆盖，再按 SKILL.md 的原有流程执行：
 

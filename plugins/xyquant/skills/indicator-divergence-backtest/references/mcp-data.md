@@ -19,7 +19,7 @@
    python -X utf8 "<技能目录>/scripts/transfer.py" save --project "<已有项目绝对路径>" --job <任务ID>
    ```
 
-   不将票据写入命令行参数、聊天、日志或文件。支持单次本地回环交接的宿主可用 `receive --project ... --job ...`；沿用插件的 [交接协议](../../stock-holding-diagnosis/references/host-transfer.md)，启动命令改为本技能的 `transfer.py receive`，不带 `--kind`。等待下载器实际成功，HTTP 202 只表示接受了交接。
+   不将票据写入命令行参数、聊天、日志或文件。支持单次本地回环交接的宿主可用 `receive --project ... --job ...`；沿用插件的 [交接协议](../../stock-research/references/host-transfer.md)，启动命令改为本技能的 `transfer.py receive`，不带 `--kind`。等待下载器实际成功，HTTP 202 只表示接受了交接。
 5. 下载器验证下载包、五份CSV的大小、SHA-256和版本，保存到项目的 `xyquant-data/inputs/divergence/current/`，返回 `path`。该固定目录随更新替换，临时ZIP及旧副本在成功后清理，不按任务累积整份历史。已下载原始数据不会因一小时票据到期而失效；下一次在线研究仍先查目录确认版本。
 6. 对下载或复用的目录运行格式转换，然后把同一个目录传给原程序：
 

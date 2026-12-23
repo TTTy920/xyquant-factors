@@ -10,7 +10,7 @@
    python -X utf8 "<技能目录>/scripts/inputs.py" save --project "<已有项目绝对路径>"
    ```
 
-   不将票据写入命令行参数、聊天、日志或文件。支持单次本地回环交接的宿主可使用 `inputs.py receive --project ...`，沿用[交接协议](../../stock-holding-diagnosis/references/host-transfer.md)，不带 `--job` 和 `--kind`。HTTP 202 仅表示接受了交接，须等待进程实际返回 `status="ready"`。
+   不将票据写入命令行参数、聊天、日志或文件。支持单次本地回环交接的宿主可使用 `inputs.py receive --project ...`，沿用[交接协议](../../stock-research/references/host-transfer.md)，不带 `--job` 和 `--kind`。HTTP 202 仅表示接受了交接，须等待进程实际返回 `status="ready"`。
 4. 下载器只读取与本地校验不一致的文件；检查传输大小及哈希、解压后的原始字节大小及哈希、完整版本，然后保存到固定目录 `xyquant-data/inputs/industry-capital-flow/`。授权地址和票据不写入缓存清单。失败可以重试，已完整读取的文件复用；运行入口不会接受不完整或混合版本的数据。
 5. 使用 `run.py` 运行本地计算。它与下载器共用缓存锁，研究不复制基础数据。`manifest.json` 记录源版本与文件校验值，临时文件结束后清理；结果目录保留用户的报告。数据更新时按新目录替换变化的文件，不按每次研究另存整套历史。
 
