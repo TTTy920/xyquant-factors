@@ -85,7 +85,7 @@ def panel_rows(file, day, pool):
             or not (pa.types.is_string(code) or pa.types.is_large_string(code))
             or not (pa.types.is_floating(value) or pa.types.is_integer(value))):
         raise SynthesisError("因子文件的日期、代码或数值类型无效")
-    table = parquet.read()
+    table = parquet.read(use_threads=False)
     seen, values, excluded = set(), {}, 0
     for stamp, raw, alpha in zip(table["date"].to_pylist(), table["stock_cd"].to_pylist(), table["alpha"].to_pylist()):
         if isinstance(stamp, datetime):
