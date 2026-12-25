@@ -1,0 +1,4 @@
+interface:
+  display_name: "Earnings Score 离线盈利评分"
+  short_description: "查询沪深股票五维盈利评分，比较持仓并模拟归母利润变化对评分的影响"
+  default_prompt: "请用 $earnings-score-offline 读取缓存日期，比较农业银行和工商银行的五项得分及调整前后排名。"

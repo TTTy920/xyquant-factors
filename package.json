@@ -1,6 +1,6 @@
 {
   "name": "xyquant",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "XYQuant skills and authorized research data for DeepSeek Harness.",
   "type": "module",
   "license": "MIT",

@@ -52,6 +52,8 @@ OAuth 连接通过客户端原生入口授权和管理；个人空间用于账�
 
 RankIC测试使用 `factor-rankic`：因子可以来自用户文件或 MCP 授权导出；复权价格、交易日历和历史在市状态来自项目基础数据目录。按日、周、月、季频计算，在本地交付 `report.md`、`rankic.xlsx` 和 `metadata.json`。
 
+[离线盈利评分](plugins/xyquant/skills/earnings-score-offline/SKILL.md) 使用 `earnings-score-offline`，通过 `query_strategy_research(dataset="earnings_score")` 核对快照版本，按需下载四个文件。在本地查询和比较五维盈利评分、分析持仓或模拟利润变化，持仓和情景参数留在本地。
+
 [个股研究与持仓诊断](plugins/xyquant/skills/stock-research/SKILL.md)使用 `stock-research`，接替原有的个股持有诊断入口。`profile` 提供个股画像、申万一级同行比较和融资余额，`diagnosis` 查看四因子判断、四个预置策略的两期持仓变化和可核实的公告新闻。`full` 同时输出两部分，分别展示。还可用已保存的选股结果及其摘要追溯候选股和边界同分股的原榜排名与分项贡献。
 
 [智能多因子选股与历史回测](plugins/xyquant/skills/factor-screening/SKILL.md)使用 `factor-screening`，可在授权 A 股、自选股或历史指数成份中按原值和分位筛选，按方向和权重打分，导出候选名单及边界同分名单。区间回测沿用原选股规则，按[回测说明](plugins/xyquant/skills/factor-screening/references/backtest.md)选择严格时点缓存或历史观察模拟。
