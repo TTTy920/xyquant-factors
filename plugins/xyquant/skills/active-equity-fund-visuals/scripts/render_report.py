@@ -262,6 +262,27 @@ def image(name):
     return f"<img src='{escape(name)}' alt='{escape(name)}'>" if name else ""
 
 
+def factor_table(data, out):
+    window = data["window"]
+    path = out/"factor_scores.csv"
+    rows = [r for r in data.get("factor_scores", []) if window["start"] <= r["date"] <= window["end"]]
+    day = max((r["date"] for r in rows), default=None)
+    rows = [r for r in rows if r["date"] == day and r["lookback"] == 3]
+    if not rows:
+        path.unlink(missing_ok=True)
+        return ""
+    with path.open("w", encoding="utf-8-sig", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=["date","factor","lookback","score"])
+        writer.writeheader()
+        writer.writerows(rows)
+    head = "".join(f"<th scope='col'>{escape(r['factor'])}</th>" for r in rows)
+    cells = "".join(f"<td>{r['score']:.4f}</td>" for r in rows)
+    return ("<div id='factor-scores' style='padding-top:20px'><h3>定量因子评分 "
+            f"<span class='note' style='display:inline-block;font-weight:400'>回看期 3 个月 · 评分日 {escape(day)}</span></h3>"
+            "<div class='scroll'><table style='font-variant-numeric:tabular-nums;white-space:nowrap'><thead><tr>"
+            f"{head}</tr></thead><tbody><tr>{cells}</tr></tbody></table></div></div>")
+
+
 def fallback_summaries(data, periods, allocation_rows):
     messages = {
         "annual": "所选区间缺少可比较的年度排名。表中仍保留可用的分类和收益。业绩评价需结合实际持有区间。",
@@ -393,7 +414,7 @@ def render(data,out,font=None):
     .industry td.zero{{background:#f3f6f8}} .industry td.average{{background:#fcf1ca}}
     </style><main><header><h1>{title}</h1>{manager_note}<p>查询区间为 {start} 至 {end}。业绩数据截至 {data_end}，持仓与观点快照截至 {holdings_end}。</p>{alias_note}</header>
     <section><h2>1. 年度分类与排名</h2>{lead("annual")}<p class="note">历史年度使用年末分类，2026 年使用中报分类。图中 * 表示统计区间经过截取。
-    只有完整覆盖该排名区间的同类基金入榜。885001 按基金用于计算区间收益的两个净值日期取收盘点位。</p>{image(charts["annual"])}{table("annual",data["annual"])}</section>
+    只有完整覆盖该排名区间的同类基金入榜。885001 按基金用于计算区间收益的两个净值日期取收盘点位。</p>{image(charts["annual"])}{table("annual",data["annual"])}{factor_table(data,out)}</section>
     <section><h2>2.1 行业配置情况</h2>{lead("allocation")}
     <p class="note">{basis}。表内单位为 %。区间平均采用可用报告期等权，单期未持有行业按零计入平均。</p>{industry_html}</section>
     <section><h2>2.2 行业切换与轮动能力</h2>{lead("rotation")}<p class="note">切换度基于季度前十大重仓股，可受价格波动和名单变化影响。

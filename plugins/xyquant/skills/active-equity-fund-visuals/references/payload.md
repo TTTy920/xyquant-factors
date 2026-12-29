@@ -8,6 +8,7 @@
 | requested_alias、aliases | 命中的别名份额代码和别名份额列表 |
 | window | start、end、holding_end、performance_snapshot、holding_snapshot、classification_max |
 | annual | 年度收益、分类与排名，含 start_date、end_date、nav_start_date、nav_end_date、is_partial、fund_return、benchmark_return、classification_date、peer_rank、peer_count、peer_median、outrank_rate 等 |
+| factor_scores | 可选。仅含同类筛选通过的 date、factor、lookback、score。HTML 和 factor_scores.csv 仅展示最新评分日 lookback 为 3 个月的记录，HTML 显示四位小数，CSV 保留底稿精度。该期无达标项时省略小节及评分 CSV |
 | rotation | 按 report_date 的集中度、映射率、switch_rate、stock_score、buy_score、sell_score，含窗口起止及股价实际端点 |
 | industry_allocation | 按 report_date、industry 的 stock_value_share、nav_weight、top10_weight、change_weight |
 | full_industry_allocation | 可选。半年报与年报完整持仓行业明细，含 report_date、industry、stock_value_share。若明确传入空数组，报告显示该区间无完整持仓；字段缺省时使用季度前十大口径并标注 |
