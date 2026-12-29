@@ -10,7 +10,7 @@ import time
 sys.dont_write_bytecode = True
 from queried_data import Reader, NeedData, data_path, file_lock, prepare
 
-ACTIONS = ('crowding', 'heatmap', 'member_pair', 'signals', 'compare', 'basis_history', 'board', 'pairs', 'attribution')
+ACTIONS = ('universe', 'diagnose', 'roll_hedge', 'crowding', 'heatmap', 'member_pair', 'signals', 'compare', 'basis_history', 'board', 'pairs', 'attribution')
 
 
 def main():

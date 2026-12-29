@@ -1,0 +1,4 @@
+interface:
+  display_name: "滚贴水和对冲助手"
+  short_description: "比较各合约剔除分红年化基差和历史分位，估算对冲成本与滚贴水超额"
+  default_prompt: "使用 $equity-roll-hedge 对比中证500各合约的双分位、对冲成本及多空选择。"

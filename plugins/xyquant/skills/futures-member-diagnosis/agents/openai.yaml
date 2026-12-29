@@ -1,4 +1,4 @@
 interface:
-  display_name: 期货会员持仓诊断
-  short_description: 查询会员持仓拥挤度分位、十日相关性热力图并比较两家会员
-  default_prompt: 使用 $futures-member-diagnosis 按实际数据日期完成查询，并支持我继续修改条件。
+  display_name: "期货会员持仓诊断"
+  short_description: "按中文名或代码查看股指、国债及活跃商品的拥挤度分位与多空热力图"
+  default_prompt: "使用 $futures-member-diagnosis 查看豆粕的拥挤度和多空热力图，解释会员持仓变化。"

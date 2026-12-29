@@ -60,7 +60,7 @@ RankIC测试使用 `factor-rankic`：因子可以来自用户文件或 MCP 授�
 
 多因子合成使用 `factor-synthesis`：用户指定2–10个因子，按因子方向计算同日共同样本的分位分数，支持等权、手动权重、历史RankIC均值或RankICIR权重。在本地交付 `scores.csv`、`report.md` 和 `metadata.json`。历史权重需要可比且覆盖足够历史期数的RankIC结果。
 
-期货研究提供四个本地计算 Skill：`futures-member-diagnosis`（拥挤度、会员热力图及会员比较）、`futures-strategy-comparison`（股指/商品/国债策略表现、信号及收益贡献）、`equity-basis-analysis`（股指基差与历史分位）、`equity-relative-value`（跨期及跨品种配对）。四个 Skill 通过 `query_futures_data` 按需直接查询已发布研究数据，在用户电脑运行原计算代码。共享代码与[取数说明](plugins/xyquant/shared/futures/references/mcp-data.md)位于 `plugins/xyquant/shared/futures/`，需要 Python 3.10+ 及该目录的 `requirements.txt`。
+期货研究提供五个本地计算 Skill，包括`futures-member-diagnosis`（每周品种名单、拥挤度、会员热力图及同步性分析）、`futures-strategy-comparison`（股指/商品/国债策略表现、信号及收益贡献）、`equity-basis-analysis`（股指基差与历史分位）、`equity-relative-value`（跨期及跨品种配对）、`equity-roll-hedge`（滚贴水、对冲成本和双历史分位）。五个 Skill 通过 `query_futures_data` 按需直接查询已发布研究数据，在用户电脑运行原计算代码。共享代码与[取数说明](plugins/xyquant/shared/futures/references/mcp-data.md)位于 `plugins/xyquant/shared/futures/`，需要 Python 3.10+ 及该目录的 `requirements.txt`。
 
 指数行业配置使用 [etf-index-allocation-research](plugins/xyquant/skills/etf-index-allocation-research/SKILL.md)：通过 `query_index_allocation_data` 按需直接查询指数成分权重、历史申万分类和 ETF 映射，在本地计算行业分布、集中度、跨期/跨指数差异、成分贡献并生成图表。
 

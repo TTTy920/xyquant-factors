@@ -1,6 +1,6 @@
 # 期货研究数据与本地计算
 
-四个期货 Skill 共用 `query_futures_data` 和本目录上一级的计算代码。使用当前宿主的 XYQuant 授权，权限为 `research:read`；未连接时按 [登录技能](../../../skills/xyquant-login/SKILL.md) 使用宿主授权入口。用户不需要服务器账号、SSH 或行情接口账号。
+五个期货 Skill 共用 `query_futures_data` 和本目录上一级的计算代码。使用当前宿主的 XYQuant 授权，权限为 `research:read`；未连接时按 [登录技能](../../../skills/xyquant-login/SKILL.md) 使用宿主授权入口。用户不需要服务器账号、SSH 或行情接口账号。
 
 ## 按需直接取数
 
@@ -26,7 +26,7 @@ python <插件目录>/shared/inline_data.py begin --project <当前项目绝对�
 
 每页最多200行；历史区间由脚本拆成不超过366日、互不重叠的查询。一轮固定 `data_version`，逐页核对筛选条件、列、总行数和翻页链。版本变化或授权失败时停止，重新查询目录后继续；不得拼接不同版本或用不完整数据计算。
 
-工具只返回数据，不生成 ZIP、下载任务或下载链接。必要的查询行保存在项目 `xyquant-data/inputs/futures/queries/`，供本地计算复用；完整响应接收后删除交接文件。缓存一小时内可复用，新任务仍需核验目录，版本变化时替换受管理的缓存。四个期货 Skill 共用查询缓存。原脚本需要的输入表在 `xyquant-data/inputs/futures/queried/` 转换为一份本地读取格式，替换而不按任务累积。拥挤度查询该品种指标和日历，热力图查询该品种会员序列，合约分析查询快照及现货，策略比较查询相应策略表。收益归因按原规则取所选策略的完整净值和贡献历史，先逐日对账，再选研究区间。
+工具只返回数据，不生成 ZIP、下载任务或下载链接。必要的查询行保存在项目 `xyquant-data/inputs/futures/queries/`，供本地计算复用；完整响应接收后删除交接文件。缓存一小时内可复用，新任务仍需核验目录，版本变化时替换受管理的缓存。五个期货 Skill 共用查询缓存。原脚本需要的输入表在 `xyquant-data/inputs/futures/queried/` 转换为一份本地读取格式，替换而不按任务累积。会员品种及别名由当期 `universe` 提供。滚贴水和对冲助手另取 `adjusted_history`，指定股指时只取该品种的合约历史。拥挤度查询该品种指标和日历，热力图查询该品种会员序列，合约分析查询快照及现货，策略比较查询相应策略表。收益归因按原规则取所选策略的完整净值和贡献历史，先逐日对账，再选研究区间。
 
 ## 本地运行
 
@@ -40,6 +40,9 @@ python <本Skill目录>/scripts/run.py <动作> --project <当前项目绝对路
 
 | 动作 | 参数与默认值 |
 |---|---|
+| `universe` | 无参数，读取当周品种、别名及商品成交排名 |
+| `diagnose` | `symbol` 必填，支持中文名、别名或代码，`date` 可选，`windows=[60,120,250]`，同时返回10日热力图和解读 |
+| `roll_hedge` | `symbol="all"` 或单个股指，`date` 可选，`min_days=5`，`notional` 为可选的现货名义敞口（元） |
 | `crowding` | `symbol` 必填；`date` 可选；`windows=[60,120,250]` |
 | `heatmap` | `symbol` 必填；`date` 可选；`lookback=10`、`scope="dominant"`；`contract` 可选 |
 | `member_pair` | `symbol`、`member_a`、`member_b` 必填；`date` 可选；`lookback=10` |

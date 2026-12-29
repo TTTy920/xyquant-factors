@@ -27,6 +27,11 @@ import store
 store.pin_active()
 
 def execute(action,params,out):
+    if action=='universe':return member.catalog()
+    if action=='diagnose':return member.diagnose(output_dir=out,**params)
+    if action=='roll_hedge':
+        import roll_hedge
+        return roll_hedge.calculate(**params)
     if action=='crowding':
         d=member.run(params['symbol'],mode='crowding',date=params.get('date'),windows=params.get('windows') or [60,120,250],output_dir=str(out))
         return d
@@ -58,7 +63,7 @@ def execute(action,params,out):
     raise member.PublicError('不支持的动作')
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('action',choices=['crowding','heatmap','member_pair','signals','compare','basis_history','board','pairs','attribution']);a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('action',choices=['universe','diagnose','roll_hedge','crowding','heatmap','member_pair','signals','compare','basis_history','board','pairs','attribution']);a=p.parse_args()
     out=ROOT/'_runtime/results'/uuid.uuid4().hex;out.mkdir()
     try:
         params=json.load(sys.stdin)

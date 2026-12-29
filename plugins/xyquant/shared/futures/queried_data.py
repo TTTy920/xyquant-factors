@@ -1,4 +1,5 @@
 """Adapt complete MCP table queries to the original local futures readers."""
+from datetime import date, timedelta
 import hashlib
 import json
 from pathlib import Path
@@ -11,7 +12,7 @@ import pandas as pd
 PLUGIN = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(PLUGIN/'shared'), str(PLUGIN), str(Path(__file__).parent/'_service')]
 from inline_data import Reader, NeedData, data_path, file_lock
-from member_offline import symbol_code
+from member_offline import PublicError, resolve_symbol
 
 TITLES = {'equity': '股指期货会员持仓策略', 'commodity': '商品期货会员持仓策略', 'bond': '国债期货高频时间策略'}
 
@@ -45,12 +46,56 @@ def prepare(reader, action, params):
         value = get('strategy_'+kind, strategy=strategy)
         add_table(folder+'/'+title+suffix+'.xlsx', value, sheet)
 
-    if action in ('crowding', 'heatmap', 'member_pair'):
-        symbol = symbol_code(params['symbol'])
-        kind = 'crowding' if action == 'crowding' else 'member_positions'
-        value = get(kind, symbol=symbol)
-        files['members/'+symbol+'/meta.json'] = {'symbol': symbol, **value['published_scope']}
-        add_table('members/'+symbol+('/crowding1.csv' if kind == 'crowding' else '/net.csv'), value)
+    def universe():
+        value = get('universe', full=False)
+        files['universe.json'] = {**value['universe'], 'products': value['rows']}
+        return value['rows']
+
+    def product_symbol(products):
+        try:
+            symbol = resolve_symbol(params['symbol'], products, reader.catalog.get('member_symbols'))
+        except PublicError as error:
+            raise ValueError(str(error)) from error
+        if not (symbol.isascii() and symbol.isalpha() and symbol.isupper() and len(symbol) <= 3):
+            raise ValueError('品种代码无效')
+        return symbol
+
+    def diagnosis_history(symbol):
+        # Count published sessions, including days without an indicator, exactly as in the calculation.
+        windows = params.get('windows') or [60, 120, 250]
+        if len(windows) > 8 or any(not isinstance(w, int) or not 3 <= w <= 750 for w in windows):
+            raise ValueError('分位窗口范围3至750交易日，至多8个')
+        target = {'date': pd.Timestamp(params['date']).date().isoformat()} if params.get('date') else {}
+        last = get('crowding', full=False, symbol=symbol, **target)
+        if not last['rows']:
+            raise ValueError('所选日期的拥挤度没有发布' if target else '指标历史为空')
+        end = date.fromisoformat(last['rows'][-1][last['date_column']])
+        sessions, parts = [], []
+        while len(sessions) < max(windows):
+            start = end - timedelta(days=365)
+            bounds = {'start': start.isoformat(), 'end': end.isoformat()}
+            calendar = get('calendar', full=False, **bounds)
+            sessions[:0] = [row['date'] for row in calendar['rows']]
+            parts.append(get('crowding', full=False, symbol=symbol, **bounds))
+            earliest = calendar['available_range']['start']
+            if not earliest or bounds['start'] <= earliest:
+                break
+            end = start - timedelta(days=1)
+        files['calendar.json'] = sessions
+        return {**last, 'rows': [row for part in reversed(parts) for row in part['rows']]}
+
+    if action == 'universe':
+        universe()
+    elif action in ('crowding', 'heatmap', 'member_pair', 'diagnose'):
+        weekly = action == 'diagnose' or 'universe' in reader.catalog.get('datasets', [])
+        symbol = product_symbol(universe() if weekly else None)
+        folder = 'members/'+symbol+'/'
+        kinds = ['crowding', 'member_positions'] if action == 'diagnose' else [
+            'crowding' if action == 'crowding' else 'member_positions']
+        for kind in kinds:
+            value = diagnosis_history(symbol) if action == 'diagnose' and kind == 'crowding' else get(kind, symbol=symbol)
+            files[folder+'meta.json'] = {'symbol': symbol, **value['published_scope']}
+            add_table(folder+('crowding1.csv' if kind == 'crowding' else 'net.csv'), value)
         if action == 'crowding':
             files['calendar.json'] = [r['date'] for r in get('calendar')['rows']]
     elif action == 'signals':
@@ -69,7 +114,13 @@ def prepare(reader, action, params):
     elif action == 'basis_history':
         symbol = params.get('symbol', 'IF')
         add_table('strategies/'+symbol+'剔除分红基差数据.xlsx', get('basis_history', symbol=symbol), symbol)
-    elif action in ('board', 'pairs'):
+    elif action in ('board', 'pairs', 'roll_hedge'):
+        history_filter = {}
+        if action == 'roll_hedge' and params.get('symbol', 'all').strip().upper() not in ('ALL', '全部', '股指', '四个股指'):
+            code = product_symbol(universe())
+            if code not in ('IH', 'IF', 'IC', 'IM'):
+                raise ValueError('仅支持 IH、IF、IC、IM 或对应中文名')
+            history_filter['symbol'] = code
         value = get('market_board', full=False, **({'date': params['date']} if params.get('date') else {}))
         if not value['rows']:
             raise ValueError('所选真实合约快照未发布')
@@ -84,10 +135,14 @@ def prepare(reader, action, params):
             raise ValueError('真实合约快照不完整')
         contracts.sort(key=lambda row: order.index(row['contract']))
         files['market/'+selected+'/board.json'] = {**context, 'contracts': contracts}
-        for symbol in ('IH', 'IF', 'IC', 'IM'):
-            name = 'market/'+symbol+'_spot.csv'
-            if name in publication['available_files']:
-                add_table(name, get('spot_prices', symbol=symbol))
+        if action == 'roll_hedge':
+            add_table('market/adjusted_history.csv', get('adjusted_history', **history_filter))
+        # Calendar spreads use adjusted rates. The original reader accepts the board's published volatility.
+        if action != 'roll_hedge' or context.get('vol_window') != 60 or not all('lagged_spot_daily_vol' in r for r in contracts):
+            for symbol in ('IH', 'IF', 'IC', 'IM'):
+                name = 'market/'+symbol+'_spot.csv'
+                if name in publication['available_files']:
+                    add_table(name, get('spot_prices', symbol=symbol))
     else:
         raise ValueError('不支持的期货动作')
 

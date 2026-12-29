@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 import numpy as np
 import pandas as pd
-FIN={"IH","IF","IC","IM","T","TL"}
+FIN={"IH","IF","IC","IM","T","TL","TS","TF"}
 def draw(corr,net,symbol,contract,dates,k,low,high,path,crowding=None,extra_note=''):
     import matplotlib
     matplotlib.use('Agg')
@@ -22,6 +22,6 @@ def draw(corr,net,symbol,contract,dates,k,low,high,path,crowding=None,extra_note
             if pd.notna(v):ax.text(j,i,f'{v:.2f}',ha='center',va='center',fontsize=7 if n>20 else 8,color='white' if abs(v)>.65 else '#202020')
     fig.colorbar(im,ax=ax,fraction=.035,pad=.025,label='相关系数')
     names={'IH':'上证50','IF':'沪深300','IC':'中证500','IM':'中证1000','T':'10年期国债','TL':'30年期国债','AG':'白银','CU':'沪铜','FU':'燃油','M':'豆粕','MA':'甲醇','RB':'螺纹钢','TA':'PTA','V':'PVC'}
-    title=f'{names.get(symbol,symbol)} {symbol}'+(f' / {contract}' if contract else (' / 全合约已公布排名' if symbol in FIN else ' / 主力+次主力'))+f' 会员持仓热力图\n{dates[0]:%Y-%m-%d} 至 {dates[-1]:%Y-%m-%d}，{len(dates)}个交易日'
+    title=f'{extra_note or names.get(symbol,symbol)} {symbol}'+(f' / {contract}' if contract else (' / 全合约已公布排名' if symbol in FIN else ' / 主力+次主力'))+f' 会员持仓热力图\n{dates[0]:%Y-%m-%d} 至 {dates[-1]:%Y-%m-%d}，{len(dates)}个交易日'
     ax.set_title(title,fontsize=15,pad=15)
     fig.tight_layout();fig.savefig(path,dpi=135,bbox_inches='tight');plt.close(fig)
