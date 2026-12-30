@@ -4,22 +4,25 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import re
 import shutil
 import stat
 import sys
 import tempfile
 import time
-import urllib.error
-import urllib.request
+import urllib.request  # Keep the RC13 transport hook available to isolated hosts.
 from zipfile import BadZipFile, ZipFile
+
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
 
 from screen_io import download
 from screen_engine import SynthesisError, require
-from synthesis_source import MAX_JOB_BYTES, receive_job
+from mcp_receive import MAX_JOB_BYTES, receive_job
 from xyquant_data import DataPathError, data_path
 from xyquant_catalog import CatalogError
-from xyquant_dataset_download import RECEIPT, manifest_value, valid_expiry
+import xyquant_resume as resume
+from xyquant_dataset_download import RECEIPT, manifest_value, valid_expiry, verify_source
 from xyquant_flat import Dataset, SPECS
 
 DATASETS = {"adjusted-prices", "trading-calendar", "listed-history"}
@@ -27,27 +30,18 @@ LIMIT = 1024**3
 RETRY = "保留任务编号，从同一就绪任务重新获取下载授权，再运行 save 或 receive。"
 
 
-def transfer(raw_job, target, job_id):
-    grant = raw_job["download"]
-    route = download.ORIGIN + "/factors/api/attribution-data/" + job_id
-    require(grant["url"] == route and isinstance(grant["ticket"], str)
-            and bool(re.fullmatch(r"[A-Za-z0-9_-]{30,128}", grant["ticket"]))
-            and type(grant["expires_at"]) in (int, float) and grant["expires_at"] > time.time(),
-            "请从同一个 RankIC 任务获取有效下载授权")
-    request = urllib.request.Request(route, headers={"Authorization": "XYQuant-Data " + grant["ticket"],
-                                                     "Accept-Encoding": "identity"})
-    checksum, received = hashlib.sha256(), 0
-    opener = urllib.request.build_opener(download.RefuseRedirect)
-    with opener.open(request, timeout=60) as response, target.open("xb") as sink:
-        require(response.status == 200, "市场包返回无效响应")
-        for block in iter(lambda: response.read(1024**2), b""):
-            received += len(block)
-            require(received <= raw_job["bytes"], "市场包超过声明字节数")
-            checksum.update(block)
-            sink.write(block)
-    actual = checksum.hexdigest()
-    require(received == raw_job["bytes"], f"市场包提前结束，实际 {received} / {raw_job['bytes']} 字节；收到部分的 SHA-256 {actual}")
-    require(actual == raw_job["sha256"], f"市场包 SHA-256 不符，实际 {actual}")
+def transfer(raw_job, target, job_id, *, cache=None):
+    require(raw_job["id"] == job_id, "任务编号不匹配")
+    cache = target.parent if cache is None else cache
+    key = resume.checkpoint_key(raw_job, "rankic")
+    with download.file_lock(cache / ".xyquant-bundle.lock", deadline=time.time() + 30):
+        active, superseded = resume.stage_folder(cache, key)
+        try:
+            part = resume.fetch(raw_job, download.ORIGIN, download.RefuseRedirect, active, "rankic")
+            os.rename(part, target)
+        finally:
+            resume.cleanup_stage(active, cache)
+    return superseded
 
 
 def install(bundle, output, job):
@@ -61,7 +55,8 @@ def install(bundle, output, job):
                      hashlib.sha256(archive.read(m)).hexdigest() == manifest_sha]
         require(len(manifests) == 1, "市场包总清单缺失或 SHA-256 不符")
         manifest = manifest_value(archive.read(manifests[0]), manifest_sha, job=job)
-        receipt = json.dumps({"manifest": manifest, "manifest_sha256": manifest_sha},
+        receipt = json.dumps({"manifest": manifest, "manifest_sha256": manifest_sha,
+                              "job_expires_at": job["expires_at"]},
                              ensure_ascii=False, allow_nan=False)
         for dataset in sorted(DATASETS):
             folder = output / "xyquant-data" / "inputs" / "datasets" / dataset
@@ -83,13 +78,15 @@ def save(project, raw, requested_job=None):
         job = json.loads(raw)
         jid = download.check_id(job["id"])
         require(requested_job in (None, jid) and job["status"] == "ready" and
+                isinstance(job["data_version"], str) and bool(job["data_version"]) and
                 job["tool"] == "query_rankic_data" and set(job["dataset_ids"]) == DATASETS and
                 valid_expiry(job.get("expires_at")) and type(job["bytes"]) is int and 0 < job["bytes"] <= LIMIT and
                 all(download.HASH.fullmatch(job[k]) for k in ("sha256", "manifest_sha256")),
                 "需要三数据集的 RankIC 市场包就绪任务")
+        resume.validate(job, download.ORIGIN)
         folder = data_path(project, ("mcp-cache", "backtest-market", jid), create=True)
         output = folder / "market-project"
-        with download.file_lock(folder / ".xyquant.lock"):
+        with download.file_lock(folder / ".xyquant.lock", deadline=time.time() + 30):
             provenance = dict(tool=job["tool"], job=jid, version=job["data_version"],
                               bytes=job["bytes"], sha256=job["sha256"], manifest_sha256=job["manifest_sha256"])
             if output.exists():
@@ -98,21 +95,28 @@ def save(project, raw, requested_job=None):
                 require(download.regular(evidence) and json.loads(evidence.read_bytes()) == provenance,
                         "已有市场缓存来自不同任务或版本")
                 for name in DATASETS:
+                    require(verify_source(output, name)['snapshot_id'] == job['snapshot_id'], "市场包快照已变化")
                     Dataset(output, name).file(verify=True)
             else:
                 with tempfile.TemporaryDirectory(prefix="xyq-", dir=project) as directory:
                     work = Path(directory)
                     bundle = work / "market.zip"
-                    transfer(job, bundle, jid)
+                    superseded = transfer(job, bundle, jid, cache=folder.parent)
                     stage = work / "market"
                     install(bundle, stage, job)
                     (stage / "market-receipt.json").write_text(json.dumps(provenance), encoding="utf-8")
                     os.rename(stage, output)
+                if superseded:
+                    with download.file_lock(folder.parent / ".xyquant-bundle.lock", deadline=time.time() + 30):
+                        resume.drop_superseded(folder.parent, superseded)
         return dict(status="ready", market_project=str(output), **provenance)
-    except urllib.error.HTTPError as exc:
-        return dict(status="failed", code="http_error", http_status=exc.code, retry=RETRY)
+    except resume.BundleError as exc:
+        return dict(status="failed", code=exc.code, message=str(exc))
+    except download.DownloadError as exc:
+        code = exc.code if exc.code == "busy" else "market_bundle_invalid"
+        return dict(status="failed", code=code, message=str(exc), retry=RETRY)
     except (KeyError, TypeError, ValueError, OSError, BadZipFile, SynthesisError, CatalogError,
-            DataPathError, download.DownloadError) as exc:
+            DataPathError) as exc:
         reason = str(exc) if isinstance(exc, (SynthesisError, CatalogError, DataPathError, download.DownloadError)) else type(exc).__name__
         return dict(status="failed", code="market_bundle_invalid", message=reason, retry=RETRY)
 

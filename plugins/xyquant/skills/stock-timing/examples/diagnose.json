@@ -1,0 +1,7 @@
+{
+  "as_of": "2024-02-08",
+  "codes": ["000001.SZ"],
+  "source": {"kind": "adjusted_close", "path": "prices.csv"},
+  "calendar": "calendar.csv",
+  "indicator_config": {"ma_windows": [2, 3], "breakout_window": 2}
+}

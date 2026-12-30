@@ -6,18 +6,78 @@ import json
 from pathlib import Path
 import sys
 import tempfile
+import time
 import uuid
 
 from synthesis_core import MIN_STOCKS, SynthesisError, configure, is_a_share, iso_date, normalize_code, stock_pool, synthesize
-from synthesis_source import CACHE_ERRORS, checked_archive, read_export
+from synthesis_source import CACHE_ERRORS, MAX_JOB_BYTES, SCOPE_FILE, checked_archive, download, read_export, read_local, scope
 from synthesis_training import generate_reports
 from synthesis_weights import DEFAULT_MIN_PERIODS, IC_MODES, estimate
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
+class ScopeMismatchError(SynthesisError):
+    """Raised when a local cache exists but its scope marker is missing or mismatched."""
+
+    def __init__(self, message, *, reason_code="scope_mismatch", cache_reason="scope_mismatch"):
+        super().__init__(message)
+        self.reason_code = reason_code
+        self.cache_reason = cache_reason
+
+
+def _preflight_synthesis_scope(project, job_id, digest, day, factors, pool):
+    if not download.HASH.fullmatch(digest):
+        raise SynthesisError("MCP 文件 SHA-256 无效")
+    folder = download.job_folder(project, job_id, False)
+    scope_path = folder / SCOPE_FILE
+    state_path = folder / ".xyquant-state.json"
+    if not download.regular(scope_path):
+        if download.regular(state_path):
+            raise ScopeMismatchError(
+                "本地缓存存在但缺少同日合成范围标记（.xyquant-synthesis-scope.json）；"
+                "多日或非同日单截面下载缓存不可直接复用于单日合成，请使用同日范围导出任务",
+                reason_code="missing_scope",
+                cache_reason="scope_mismatch",
+            )
+        raise SynthesisError("未找到该任务的本地缓存")
+    marker = json.loads(read_local(scope_path, MAX_JOB_BYTES))
+    expected = scope(job_id, digest, day, factors, pool)
+    if marker != expected:
+        mismatches = []
+        if marker.get("date") != expected["date"]:
+            mismatches.append(f"日期不符（缓存 {marker.get('date')}，请求 {expected['date']}）")
+        if marker.get("factors") != expected["factors"]:
+            mismatches.append("因子集合不符")
+        if marker.get("codes") != expected["codes"]:
+            mismatches.append(
+                f"股票池范围不符（缓存 {len(marker.get('codes') or [])} 股，请求 {len(expected['codes'])} 股）"
+            )
+        if marker.get("sha256") != expected["sha256"] or marker.get("job_id") != expected["job_id"]:
+            mismatches.append("任务编号或摘要不符")
+        detail = "；".join(mismatches)
+        raise ScopeMismatchError(
+            f"缓存与请求的因子、日期或股票池不匹配（{detail}）" if detail else "缓存与请求的因子、日期或股票池不匹配",
+            reason_code="scope_mismatch",
+            cache_reason="scope_mismatch",
+        )
+
+_PLUGIN_ROOT = str(Path(__file__).resolve().parents[3])
+if _PLUGIN_ROOT not in sys.path:
+    sys.path.insert(0, _PLUGIN_ROOT)
+from shared.cache_reuse import build_synthesis_cache_request, plan_cache_reuse
+from shared.data_preflight import preflight_factor_operation
+from shared.execution_status import (
+    STATUS_INSUFFICIENT_DATA,
+    STATUS_NO_RESULT,
+    STATUS_SUCCESS,
+    attach_execution_status,
+    evaluate_execution_status,
+    make_gap,
+    new_run_id,
+    verify_run_artifacts,
+)
 from xyquant_catalog import CatalogError
 from xyquant_data import DataPathError, SYNTHESIS_RESULTS, data_path
 from xyquant_flat import rankic_datasets
-sys.path.pop(0)
 
 
 POLICY = "directional-percentile-score-only-v2"
@@ -157,6 +217,9 @@ def main(argv=None):
     parser.add_argument("--stock", help="optional target display; never filters the comparison pool")
     parser.add_argument("--min-stocks", type=int, default=MIN_STOCKS)
     args = parser.parse_args(argv)
+    run_id = new_run_id("synthesis")
+    started_ns = time.time_ns()
+    cache_reuse = None
     try:
         day = iso_date(args.date)
         if day > datetime.now(timezone(timedelta(hours=8))).date():
@@ -198,29 +261,239 @@ def main(argv=None):
             specs, weighting = estimate(specs, reports, pool, day, mode, minimum_periods, args.min_stocks,
                                         required_pins=market_pins)
             if specs is None:
-                print(json.dumps({"status": "no_result", "date": day.isoformat(), "weighting": weighting, **plan_outputs},
-                                 ensure_ascii=False, allow_nan=False))
+                payload = {"status": "no_result", "date": day.isoformat(), "weighting": weighting, **plan_outputs}
+                gap = make_gap(
+                    kind="insufficient_sample",
+                    resource="factor-synthesis:ic_weights",
+                    message="历史 RankIC 权重估计有效样本或期数不足，未生成合成权重",
+                    gap_id="synthesis:insufficient_ic_weights",
+                )
+                exec_status = evaluate_execution_status(
+                    entry="stock-selection",
+                    operation="score",
+                    exit_code=2,
+                    status=STATUS_INSUFFICIENT_DATA,
+                    legacy_status="no_result",
+                    gaps=(gap,),
+                    reason_code="insufficient_ic_weights",
+                    message=gap["message"],
+                    run_id=run_id,
+                )
+                print(json.dumps(attach_execution_status(payload, exec_status), ensure_ascii=False, allow_nan=False))
                 return 2
         active = [f.name for f in specs if f.weight]
         if args.plan_weights:
-            print(json.dumps({"status": "ready", "date": day.isoformat(), "active_factors": active,
-                              "factors": factor_info(specs), "weighting": weighting, **plan_outputs},
-                             ensure_ascii=False, allow_nan=False))
+            plan_cache_req = build_synthesis_cache_request(
+                args.project,
+                day=day.isoformat(),
+                factors=active,
+                codes=pool,
+                expected_job_id=args.job,
+                expected_sha256=args.sha256,
+            )
+            fast_cache_plan = plan_cache_reuse(plan_cache_req, verify_sha256=False)
+            plan_cache_summary = fast_cache_plan.to_execution_status_summary()
+            # Plan-only fast scan reports planned availability, never actual reused execution.
+            plan_cache_summary["reused"] = False
+            plan_cache_summary["fast_scan_only"] = True
+            plan_cache_summary["content_verified"] = False
+            plan_warnings = []
+            if not fast_cache_plan.reusable_without_fetch:
+                plan_warnings.append("计划阶段未命中可直接复用的同日合成缓存，实际计算前需准备已核验同日导出")
+            payload = {"status": "ready", "date": day.isoformat(), "active_factors": active,
+                       "factors": factor_info(specs), "weighting": weighting, **plan_outputs}
+            exec_status = evaluate_execution_status(
+                entry="stock-selection",
+                operation="score:plan-weights",
+                exit_code=0,
+                status=STATUS_SUCCESS,
+                legacy_status="ready",
+                cache_reuse=plan_cache_summary,
+                warnings=plan_warnings,
+                run_id=run_id,
+            )
+            print(json.dumps(attach_execution_status(payload, exec_status), ensure_ascii=False, allow_nan=False))
             return 0
         if not args.job or not args.sha256:
             raise SynthesisError("计算得分须提供已经校验的 MCP 下载任务和 SHA-256")
+        cache_req = build_synthesis_cache_request(
+            args.project,
+            day=day.isoformat(),
+            factors=active,
+            codes=pool,
+            expected_job_id=args.job,
+            expected_sha256=args.sha256,
+        )
+        cache_plan = plan_cache_reuse(cache_req, verify_sha256=True)
+        cache_reuse = cache_plan.to_execution_status_summary()
+        _preflight_synthesis_scope(args.project, args.job, args.sha256, day, active, pool)
         archive = checked_archive(args.project, args.job, args.sha256, day, active, pool)
+        cache_reuse["reused"] = True
+        cache_reuse["verified_sha256"] = True
+        cache_reuse["content_verified"] = True
+        cache_reuse["fast_scan_only"] = False
+        pf_pool = {"type": "custom", "codes": list(pool)} if pool else {"type": "authorized"}
+        pf_result = preflight_factor_operation(
+            "factor-synthesis",
+            project=args.project,
+            start=day.isoformat(),
+            end=day.isoformat(),
+            as_of=day.isoformat(),
+            required_factors=active,
+            pool=pf_pool,
+            cache_reuse=cache_plan.to_preflight_summary(),
+        )
+        if not pf_result.can_proceed:
+            first_reason = (
+                pf_result.blocking_reasons[0].message
+                if pf_result.blocking_reasons
+                else "数据预检未通过，已阻断算分与落盘"
+            )
+            exec_status = evaluate_execution_status(
+                entry="stock-selection",
+                operation="score",
+                exit_code=2,
+                legacy_status="error",
+                preflight=pf_result,
+                cache_reuse=cache_reuse,
+                error_message=first_reason,
+                run_id=run_id,
+            )
+            print(
+                json.dumps(
+                    attach_execution_status({"status": "error", "message": first_reason}, exec_status),
+                    ensure_ascii=False,
+                    allow_nan=False,
+                )
+            )
+            return 2
         panels, non_a = read_export(archive, active, day, pool)
         result = synthesize(panels, specs, pool, args.min_stocks)
         info = summarize(result, specs, day, pool, stock, non_a, args.job, args.sha256, weighting)
         out = write_results(args.project, info, result)
-        print(json.dumps(dict(info, output_dir=str(out)), ensure_ascii=False, allow_nan=False))
-        return 0 if info["status"] == "success" else 2
+        req_files = ("metadata.json", "report.md", *(("scores.csv",) if info["exported_score_count"] else ()))
+        art = verify_run_artifacts(
+            out,
+            required_files=req_files,
+            started_at_ns=started_ns,
+            project_root=args.project,
+        )
+        exit_code = 0 if info["status"] == "success" else 2
+        gaps = []
+        status_override = STATUS_SUCCESS
+        reason_code = None
+        message = None
+        if info["status"] != "success":
+            if info["common_count"] < info["minimum"]:
+                status_override = STATUS_INSUFFICIENT_DATA
+                reason_code = "insufficient_common_sample"
+                message = f"共同有效样本 {info['common_count']} 低于最小门槛 {info['minimum']}"
+                gaps.append(
+                    make_gap(
+                        kind="insufficient_sample",
+                        resource="factor-synthesis:common_pool",
+                        message=message,
+                        gap_id="synthesis:insufficient_common_sample",
+                        requested_scope={"date": day.isoformat(), "minimum": info["minimum"]},
+                        available_scope={"universe_count": info["universe_count"], "common_count": info["common_count"]},
+                        missing_count=info["excluded_count"],
+                    )
+                )
+            elif info["target"] and info["target"]["status"] == "not_scored":
+                status_override = STATUS_NO_RESULT
+                reason_code = info["target"]["reason"]
+                message = f"指定标的未生成得分（{reason_code}）"
+            else:
+                status_override = STATUS_NO_RESULT
+                reason_code = "no_result"
+                message = "未生成合成分结果"
+        exec_status = evaluate_execution_status(
+            entry="stock-selection",
+            operation="score",
+            exit_code=exit_code,
+            status=status_override,
+            legacy_status=info["status"],
+            artifacts=art,
+            require_artifacts=True,
+            preflight=pf_result,
+            cache_reuse=cache_reuse,
+            gaps=gaps,
+            reason_code=reason_code,
+            message=message,
+            run_id=run_id,
+        )
+        payload = attach_execution_status(dict(info, output_dir=str(out)), exec_status)
+        print(json.dumps(payload, ensure_ascii=False, allow_nan=False))
+        return exit_code
+    except ScopeMismatchError as exc:
+        msg = str(exc)
+        gap = make_gap(
+            kind="missing_scope",
+            resource="factor-synthesis:mcp_cache",
+            message=msg,
+            gap_id=f"synthesis:{exc.reason_code}",
+            requested_scope={"date": args.date, "factors": list(args.factor or ())},
+        )
+        if cache_reuse is None:
+            cache_reuse = {
+                "schema_version": "xyquant-rc15-cache-v1",
+                "decision": "rejected",
+                "reused": False,
+                "verified_sha256": False,
+                "hits": [],
+                "misses": [{
+                    "cache_kind": "factor_export",
+                    "resource": "mcp-factor-export",
+                    "reason": exc.cache_reason,
+                    "authorization_required": False,
+                }],
+                "warnings": [],
+            }
+        else:
+            cache_reuse["reused"] = False
+            cache_reuse["decision"] = "rejected"
+        pf_err_pool = {"type": "custom", "codes": list(pool)} if pool else {"type": "authorized"}
+        pf_err = preflight_factor_operation(
+            "factor-synthesis",
+            project=args.project,
+            start=args.date,
+            end=args.date,
+            as_of=args.date,
+            required_factors=list(args.factor or ()),
+            pool=pf_err_pool,
+            cache_reuse=cache_reuse,
+        )
+        exec_status = evaluate_execution_status(
+            entry="stock-selection",
+            operation="score",
+            exit_code=2,
+            status=STATUS_INSUFFICIENT_DATA,
+            legacy_status="error",
+            preflight=pf_err,
+            cache_reuse=cache_reuse,
+            gaps=(gap,),
+            reason_code=exc.reason_code,
+            message=msg,
+            run_id=run_id,
+        )
+        print(json.dumps(attach_execution_status({"status": "error", "message": msg}, exec_status),
+                         ensure_ascii=False, allow_nan=False))
+        return 2
     except (SynthesisError, DataPathError, CatalogError) as exc:
         msg = str(exc)
     except CACHE_ERRORS:
         msg = "无法读取或校验同日 MCP 导出，或本地报告目录不可写"
-    print(json.dumps({"status": "error", "message": msg}, ensure_ascii=False))
+    exec_status = evaluate_execution_status(
+        entry="stock-selection",
+        operation="score",
+        exit_code=2,
+        legacy_status="error",
+        error_message=msg,
+        cache_reuse=cache_reuse,
+        run_id=run_id,
+    )
+    print(json.dumps(attach_execution_status({"status": "error", "message": msg}, exec_status),
+                     ensure_ascii=False, allow_nan=False))
     return 2
 
 

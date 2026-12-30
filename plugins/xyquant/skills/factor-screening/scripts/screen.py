@@ -8,7 +8,24 @@ from pathlib import Path
 import shutil
 import sys
 import tempfile
+import time
 from uuid import uuid4
+
+_PLUGIN_ROOT = str(Path(__file__).resolve().parents[3])
+if _PLUGIN_ROOT not in sys.path:
+    sys.path.insert(0, _PLUGIN_ROOT)
+from shared.data_preflight import preflight_factor_operation
+from shared.execution_status import (
+    STATUS_INSUFFICIENT_DATA,
+    STATUS_NO_RESULT,
+    STATUS_PARTIAL_SUCCESS,
+    STATUS_SUCCESS,
+    attach_execution_status,
+    evaluate_execution_status,
+    make_gap,
+    new_run_id,
+    verify_run_artifacts,
+)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from screen_engine import (
@@ -23,6 +40,7 @@ from screen_engine import (
 )
 from screen_snapshots import from_mcp
 from screen_io import (
+    MARKER,
     MAX_JOB_BYTES,
     RESULTS,
     data_path,
@@ -225,6 +243,18 @@ def execute(project, rule, context, jobs, as_of, frozen=None):
     legacy = frozen is not None and frozen["version"] == "screen-v1"
     migrated = frozen is not None and "legacy_digest" in frozen
     private = private_pool(rule) and not (legacy or migrated)
+    for _item in (jobs if isinstance(jobs, list) else []):
+        if isinstance(_item, dict) and isinstance(_item.get("job"), str) and isinstance(_item.get("sha256"), str):
+            require(download.HASH.fullmatch(_item["sha256"]), "任务 SHA-256 格式错误")
+            _folder = download.job_folder(project, _item["job"], False)
+            if not download.regular(_folder / MARKER):
+                if download.regular(_folder / ".xyquant-state.json"):
+                    require(
+                        False,
+                        "本地缓存存在但缺少同日选股范围标记（.xyquant-screen-scope.json）；"
+                        "多日或非同日范围缓存不可直接复用于单日选股，请使用同日范围导出任务",
+                    )
+                require(False, "未找到该任务的本地缓存")
     panels, pins, non_a = load_panels(project, jobs, names, [] if private else pool, day, private=private)
     if rule["date"] == "latest":
         require(all(panels.values()), "共同日期核查与实际导出不符，存在空截面，请复核可用日")
@@ -334,8 +364,12 @@ def main():
             p.add_argument("--snapshots", type=Path, help="query_index_allocation_data inline JSON pages")
             if action == "run":
                 p.add_argument("--jobs", type=Path, required=True)
+    parsed = parser.parse_args()
+    run_id = new_run_id("screen")
+    started_ns = time.time_ns()
+    action = parsed.action
     try:
-        output = run(parser.parse_args())
+        output = run(parsed)
     except SynthesisError as e:
         output = dict(status="error", message=str(e))
     except download.DownloadError as e:
@@ -346,8 +380,147 @@ def main():
         output = dict(
             status="error", message="输入文件、路径、数据格式或缓存不可用，请核对项目目录、清单及任务"
         )
-    print(json.dumps(output, ensure_ascii=True, allow_nan=False))
-    return 0 if output["status"] in ("success", "partial_success", "ready", "planned") else 2
+    exit_code = 0 if output["status"] in ("success", "partial_success", "ready", "planned") else 2
+    art = None
+    require_artifacts = False
+    cache_reuse = None
+    preflight = None
+    gaps = []
+    status_override = None
+    reason_code = None
+    message = None
+    if output["status"] in ("success", "partial_success", "no_result") and output.get("output"):
+        out_dir = Path(output["output"])
+        art = verify_run_artifacts(
+            out_dir,
+            required_files=("metadata.json", "rules.json", "report.md", "candidates.csv", "boundary.csv"),
+            started_at_ns=started_ns,
+            project_root=parsed.project,
+        )
+        require_artifacts = True
+        try:
+            meta_obj = json.loads((out_dir / "metadata.json").read_text(encoding="utf-8"))
+        except Exception:
+            meta_obj = {}
+        pins = meta_obj.get("pins") or []
+        hits = [
+            {
+                "cache_kind": "factor_export",
+                "resource": f"mcp-factor-export:{','.join(p.get('factors') or ())}",
+                "fingerprint": p.get("sha256"),
+                "data_version": None,
+                "scope_verified": True,
+                "reused": True,
+            }
+            for p in pins
+            if isinstance(p, dict)
+        ]
+        covered_factors = sorted({f for p in pins if isinstance(p, dict) for f in (p.get("factors") or ())})
+        day_str = output.get("day") or meta_obj.get("day")
+        cache_reuse = {
+            "schema_version": "xyquant-rc15-cache-v1",
+            "decision": "hit" if hits else "bypassed",
+            "status": "hit" if hits else "bypassed",
+            "reused": bool(hits),
+            "hit": bool(hits),
+            "verified_sha256": all(bool(h.get("fingerprint")) for h in hits) if hits else False,
+            "content_verified": bool(hits),
+            "fast_scan_only": False,
+            "covered_factors": covered_factors,
+            "covered_start": day_str,
+            "covered_end": day_str,
+            "hits": hits,
+            "misses": [],
+            "warnings": [],
+        }
+        if output["status"] == "success":
+            status_override = STATUS_SUCCESS
+        elif output["status"] == "partial_success":
+            status_override = STATUS_PARTIAL_SUCCESS
+            reason_code = "partial_candidates"
+            message = output.get("reason") or "确定入选少于请求数量或存在边界同分"
+        elif output.get("reason") == "共同有效池不足":
+            status_override = STATUS_INSUFFICIENT_DATA
+            reason_code = "insufficient_common_sample"
+            message = "共同有效池不足，未进行打分选股"
+            gaps.append(
+                make_gap(
+                    kind="insufficient_sample",
+                    resource="factor-screening:common_pool",
+                    message=message,
+                    gap_id="screen:insufficient_common_sample",
+                )
+            )
+        else:
+            status_override = STATUS_NO_RESULT
+            reason_code = "no_selected_rows"
+            message = output.get("reason") or "没有同时达标且可打分的股票"
+        preflight = preflight_factor_operation(
+            "factor-screening",
+            project=parsed.project,
+            start=day_str,
+            end=day_str,
+            as_of=meta_obj.get("as_of") or day_str,
+            required_factors=covered_factors,
+            cache_reuse=cache_reuse,
+        )
+    elif output["status"] == "error":
+        err_msg = str(output.get("message") or "")
+        if "范围标记" in err_msg or "范围、日期或哈希不符" in err_msg or "定向请求代码" in err_msg:
+            status_override = STATUS_INSUFFICIENT_DATA
+            reason_code = "missing_scope"
+            message = err_msg
+            gaps.append(
+                make_gap(
+                    kind="missing_scope",
+                    resource="factor-screening:mcp_cache",
+                    message=err_msg,
+                    gap_id="screen:scope_mismatch",
+                )
+            )
+            cache_reuse = {
+                "schema_version": "xyquant-rc15-cache-v1",
+                "decision": "rejected",
+                "reused": False,
+                "verified_sha256": False,
+                "hits": [],
+                "misses": [{
+                    "cache_kind": "factor_export",
+                    "resource": "mcp-factor-export",
+                    "reason": "scope_mismatch",
+                    "authorization_required": False,
+                }],
+                "warnings": [],
+            }
+            preflight = {
+                "schema_version": "xyquant-rc15-preflight-v1",
+                "status": STATUS_INSUFFICIENT_DATA,
+                "ready": False,
+                "authorization_state": "unknown",
+                "checked_resources": ["mcp_factor_export"],
+                "gaps": gaps,
+                "warnings": [],
+            }
+
+    exec_status = evaluate_execution_status(
+        entry="stock-selection",
+        operation=f"screen:{action}",
+        exit_code=exit_code,
+        status=status_override,
+        legacy_status=output.get("status"),
+        artifacts=art,
+        require_artifacts=require_artifacts,
+        preflight=preflight,
+        cache_reuse=cache_reuse,
+        gaps=gaps,
+        error_code=output.get("code"),
+        error_message=output.get("message") if output.get("status") == "error" else None,
+        reason_code=reason_code,
+        message=message,
+        run_id=run_id,
+    )
+    print(json.dumps(attach_execution_status(output, exec_status), ensure_ascii=True, allow_nan=False))
+    return exit_code
 
 
 if __name__ == "__main__":

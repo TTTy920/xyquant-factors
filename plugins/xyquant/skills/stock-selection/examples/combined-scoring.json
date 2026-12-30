@@ -1,0 +1,6 @@
+{
+  "score": [{"id": "demo_roe", "direction": "descending"}],
+  "conditions": [{"id": "demo_roe", "kind": "percentile", "op": ">=", "value": "50"}],
+  "top": 2,
+  "minimum": 2
+}

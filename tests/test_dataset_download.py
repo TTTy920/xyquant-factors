@@ -92,7 +92,11 @@ class DatasetDownloadTests(unittest.TestCase):
     def test_screening_reuses_verified_rankic_snapshot_until_expiry(self):
         with patch.object(sys, 'path', [str(PLUGIN / 'skills/factor-screening/scripts'), *sys.path]):
             import backtest_market_bundle as market
-        with patch.object(market, 'transfer', side_effect=lambda job, target, jid: shutil.copyfile(self.archive, target)) as fetch:
+        self.job['download'] = {'url': market.download.ORIGIN + '/factors/api/attribution-data/' + self.job['id'],
+                                'ticket': 'x' * 40, 'expires_at': self.bundle['expires_at']}
+        def transfer(job, target, jid, *, cache):
+            shutil.copyfile(self.archive, target)
+        with patch.object(market, 'transfer', side_effect=transfer) as fetch:
             received = market.save(self.project, encoded(self.job))
             self.assertEqual(received['status'], 'ready', received)
             self.assertEqual(market.save(self.project, encoded(self.job)), received)
@@ -102,6 +106,15 @@ class DatasetDownloadTests(unittest.TestCase):
         with patch.object(time, 'time', return_value=self.bundle['expires_at'] + 1):
             self.assertEqual(transport.status(project, self.job['dataset_ids'])['status'], 'refresh_required')
             self.assertEqual(market.save(self.project, encoded(self.job))['status'], 'failed')
+
+    def test_job_and_archive_have_separate_deadlines(self):
+        self.job['expires_at'] -= 0.25
+        result, _ = self.install()
+        self.assertEqual(result['expires_at'], self.job['expires_at'])
+        with patch.object(time, 'time', return_value=self.job['expires_at'] + 0.1):
+            self.assertEqual(transport.status(self.project, ['adjusted-prices'])['status'], 'refresh_required')
+            with self.assertRaises(ValueError):
+                transport.save(self.project, self.job)
 
     def test_expired_server_receipt_requires_refresh(self):
         self.install()

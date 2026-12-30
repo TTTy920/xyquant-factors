@@ -9,6 +9,11 @@ import sys
 import tempfile
 import time
 
+sys.dont_write_bytecode = True
+_SCRIPTS = str(Path(__file__).resolve().parent)
+if _SCRIPTS not in sys.path:
+    sys.path.insert(0, _SCRIPTS)
+
 from diagnosis import FACTORS, MAX_FACTOR_BYTES, DataError, iso_date
 from xyquant_cache import MAX_JOB_BYTES, attribution_download, factor_download, receive_job
 
@@ -32,8 +37,7 @@ def save_job(kind, project, job_id, payload):
         if (not isinstance(grant, dict)
                 or grant.get("url") != attribution_download.ORIGIN + "/factors/api/attribution-data/" + job_id
                 or not isinstance(grant.get("ticket"), str) or not re.fullmatch(r"[A-Za-z0-9_-]{30,128}", grant["ticket"])
-                or type(grant.get("expires_at")) not in (float, int) or not math.isfinite(grant["expires_at"])
-                or grant["expires_at"] <= time.time()):
+                or type(grant.get("expires_at")) not in (float, int) or not math.isfinite(grant["expires_at"])):
             raise DataError("归因任务需要有效下载凭据")
         folder = attribution_download.cache_folder(project, payload.get("data_version"), payload.get("manifest_sha256"))
         for parent in (*reversed(folder.parents), folder, folder / "data"):
@@ -43,13 +47,15 @@ def save_job(kind, project, job_id, payload):
 
     jid, _, size, digest, grant = factor_download.checked_job(payload)
     selection = payload.get("selection")
-    if (size > MAX_FACTOR_BYTES or payload.get("extension") != "zip" or grant["expires_at"] <= time.time()
+    if (size > MAX_FACTOR_BYTES or payload.get("extension") != "zip"
             or not isinstance(selection, dict) or selection.get("codes") != []
             or not isinstance(selection.get("factors"), list)
             or sorted(selection["factors"]) != sorted(FACTORS)
             or selection.get("start") != selection.get("end")):
         raise DataError("需要同日、仅四个指定因子、无股票代码筛选的 MCP 导出")
     day = iso_date(selection.get("start")).isoformat()
+    if grant["expires_at"] <= time.time():
+        factor_download.fail("grant_expired", "请为同一任务重新取得下载凭据。")
     result = factor_download.save(project, payload)
     folder = factor_download.job_folder(project, jid, False)
     scope = dict(job_id=jid, sha256=digest, date=day, scope="authorized_no_code_filter")
@@ -75,7 +81,7 @@ def transfer(kind, project, job_id, raw):
         if not 0 < len(raw) <= MAX_JOB_BYTES:
             raise DataError("MCP 任务描述大小不合法")
         return save_job(kind, project, job_id, json.loads(raw))
-    except factor_download.DownloadError as exc:
+    except (factor_download.DownloadError, attribution_download.resume.BundleError) as exc:
         return {"status": "failed", "code": exc.code, "message": str(exc)}
     except DataError as exc:
         return {"status": "failed", "code": "invalid_job", "message": str(exc)}

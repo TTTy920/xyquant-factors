@@ -151,8 +151,8 @@ class DataAndWorkflowTests(unittest.TestCase):
 
     def test_invalid_frequency_and_negative_dates(self):
         with self.assertRaises(DataError):schedule(self.dates,pd.Timestamp("2025-02-01"),pd.Timestamp("2025-01-01"),"monthly")
-        cat=json.loads((self.root/"catalog.json").read_text(encoding="utf-8"));cat["portfolios"]["P"]["frequencies"]=["monthly"]
-        (self.root/"catalog.json").write_text(json.dumps(cat),encoding="utf-8")
+        cat=json.loads((self.root/"catalog.json").read_text());cat["portfolios"]["P"]["frequencies"]=["monthly"]
+        (self.root/"catalog.json").write_text(json.dumps(cat))
         with self.assertRaises(DataError):Store(self.root).resolve("portfolios","P","weekly")
 
     def cli(self,method="both"):
@@ -160,7 +160,7 @@ class DataAndWorkflowTests(unittest.TestCase):
              "--method",method,"--portfolio","P","--benchmark","B","--start","2025-01-01","--end","2025-01-31","--frequency","monthly"]
         return subprocess.run(cmd,capture_output=True,encoding="utf-8",env=dict(os.environ,PYTHONUTF8="1"))
 
-    def test_official_cli_only_uses_flat_market_and_will_not_read_legacy_market(self):
+    def flat_fixture(self):
         project=Path(self.temp.name).resolve()
         shell=project/"xyquant-data"
         weights=shell/"inputs/holdings/preset"
@@ -184,6 +184,37 @@ class DataAndWorkflowTests(unittest.TestCase):
                       "known_gaps":[],"published_date":"2025-02-10","files":files,
                       "coverage":{"start":frame.date.min().date().isoformat(),"end":frame.date.max().date().isoformat()}}
             (folder/"manifest.json").write_text(json.dumps(manifest),encoding="utf-8")
+        return project, datasets, setup, weights
+
+    def test_standalone_barra_without_holdings_or_industry(self):
+        project, datasets, _, weights = self.flat_fixture()
+        shutil.rmtree(weights)
+        shutil.rmtree(datasets/"industry-classification")
+
+        def preview(kind, *options):
+            start = "2025-01-06" if "weekly" in options else "2025-01-01"
+            args = [sys.executable, "-B", "-X", "utf8", str(SCRIPTS/"barra_data.py"), kind,
+                    "--project", str(project), "--start", start, "--end", "2025-01-31",
+                    "--factor", "Size", "--preview", "--limit", "1", *options]
+            proc = subprocess.run(args, capture_output=True, encoding="utf-8", timeout=30)
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            result = json.loads(proc.stdout)
+            self.assertEqual(result["row_count"], 1)
+            return result["rows"][0]
+
+        for freq in ("daily", "weekly", "monthly"):
+            row = preview("returns", "--frequency", freq)
+            self.assertEqual(set(row), {"date", "Size"})
+            if freq == "daily":
+                self.assertAlmostEqual(row["Size"], .00001, places=12)
+            if freq == "monthly":
+                self.assertEqual(row["date"], "2025-01-31")
+        shutil.rmtree(datasets/"attribution-market")
+        shutil.rmtree(datasets/"trading-calendar")
+        self.assertEqual(preview("exposures")["stock_code"], "S000")
+
+    def test_official_cli_only_uses_flat_market_and_will_not_read_legacy_market(self):
+        project, datasets, setup, weights = self.flat_fixture()
         cmd=[sys.executable,"-B",str(SCRIPTS/"entry.py"),"run","--project",str(project),"--data-root",str(weights),
              "--source","preset","--portfolio","P","--benchmark","B","--start","2025-01-01","--end","2025-01-31",
              "--frequency","monthly","--method","both"]
@@ -267,6 +298,24 @@ class MigrationTests(unittest.TestCase):
             self.assertTrue(np.array_equal(result.to_numpy(),f.to_numpy()))
             self.assertEqual(before,(ba/"market/returns_daily.csv").read_bytes())
             self.assertEqual(len(list((root/"new").rglob("*.csv"))),0)
+
+    def test_parquet_roundtrip_representation_does_not_hide_value_or_type_changes(self):
+        import pyarrow as pa
+        import pyarrow.parquet as pq
+
+        with tempfile.TemporaryDirectory() as tmp:
+            source = pa.array(["银行", None, "能源"], type=pa.large_string()).dictionary_encode()
+            table = pa.table({"industry": source})
+            path = Path(tmp) / "industry.parquet"
+            pq.write_table(table, path)
+            compare = merge_legacy_data._lossless_column_equal
+            self.assertTrue(compare(table["industry"], pq.read_table(path)["industry"]))
+            self.assertTrue(compare(source, pa.array(["银行", None, "能源"], type=pa.string())))
+            self.assertFalse(compare(source, pa.array(["银行", "能源", None], type=pa.string())))
+            self.assertFalse(compare(source, pa.array(["银行", None, "医药"], type=pa.string())))
+            self.assertFalse(compare(source, pa.array(["银行".encode(), None, "能源".encode()], type=pa.binary())))
+            self.assertFalse(compare(pa.array([1], type=pa.int32()), pa.array([1], type=pa.int64())))
+            self.assertFalse(compare(pa.array([.12345678901234566]), pa.array([np.nextafter(.12345678901234566, 1.)])))
 
     def test_conflicting_sources_stop(self):
         with tempfile.TemporaryDirectory() as tmp:

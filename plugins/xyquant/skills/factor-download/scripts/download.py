@@ -19,6 +19,18 @@ import time
 import urllib.error
 import urllib.request
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from xyquant_data import DataPathError, FACTOR_CACHE, data_path
+from shared.execution_status import (
+    STATUS_RETRYABLE_ERROR,
+    STATUS_SUCCESS,
+    adapt_download_result,
+    attach_execution_status,
+    classify_error,
+    evaluate_execution_status,
+)
+sys.path.pop(0)
+
 ORIGIN = "https://47.103.215.251"
 CHUNK = 1024 * 1024
 RETRIES = (2, 5)
@@ -42,15 +54,20 @@ def check_id(value):
     return value
 
 
-def checked_job(job):
-    if not isinstance(job, dict) or job.get("status") != "ready":
-        fail("not_ready", "请先查询已就绪的导出任务。")
-    jid = check_id(job.get("id"))
-    name, size, checksum = job.get("filename"), job.get("bytes"), job.get("sha256")
+def check_filename(name):
     if (not isinstance(name, str) or len(name.encode("utf-8")) > 255
             or not re.fullmatch(r'[^/\\:<>"|?*\x00-\x1f\x7f-\x9f]+\.(?:parquet|zip)', name)
             or name.startswith(".") or re.match(r"(?i)^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³]) *\.", name)):
         fail("invalid_filename", "导出文件名无效。")
+    return name
+
+
+def checked_job(job):
+    if not isinstance(job, dict) or job.get("status") != "ready":
+        fail("not_ready", "请先查询已就绪的导出任务。")
+    jid = check_id(job.get("id"))
+    name = check_filename(job.get("filename"))
+    size, checksum = job.get("bytes"), job.get("sha256")
     if type(size) is not int or not 0 < size <= 1024 ** 3 or not isinstance(checksum, str) or not HASH.fullmatch(checksum):
         fail("invalid_manifest", "导出文件的大小或校验值无效。")
     grant = job.get("download")
@@ -81,13 +98,17 @@ def job_folder(project, jid, create):
     for parent in (*reversed(path.parents), path):
         if not regular(parent, directory=True):
             fail("invalid_project", "项目目录不存在。")
-    for component in ("downloads", "factors", check_id(jid)):
-        path = path / component
-        if create:
-            path.mkdir(mode=0o700, exist_ok=True)
-        if not regular(path, directory=True):
-            fail("not_found", "项目中没有此下载任务。")
+    try:
+        path = data_path(path, (*FACTOR_CACHE, check_id(jid)), create=create)
+    except DataPathError as exc:
+        fail("invalid_path", str(exc))
+    if not path.is_dir():
+        fail("not_found", "项目中没有此下载任务。")
     return path
+
+
+def state_target(folder, state):
+    return folder / check_filename(state.get("filename"))
 
 
 @contextmanager
@@ -119,7 +140,9 @@ def file_lock(path, deadline=None):
         yield
 
 
-def store(folder, state):
+def store(folder, state, *, filename=".xyquant-state.json"):
+    target = folder / filename
+    regular(target)
     with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", delete=False,
                                      dir=folder, prefix=".xyquant-state-") as out:
         tmp = Path(out.name)
@@ -130,7 +153,7 @@ def store(folder, state):
             tmp.unlink(missing_ok=True)
             raise
     try:
-        os.replace(tmp, folder / ".xyquant-state.json")
+        os.replace(tmp, target)
     finally:
         tmp.unlink(missing_ok=True)
 
@@ -145,8 +168,45 @@ def matches(path, size, checksum):
     return digest.hexdigest() == checksum
 
 
+def legacy_ready(project, jid):
+    """Read the 0.7 portable download only within this project's checked job directory."""
+    folder = Path(project)
+    for component in ("downloads", "factors", check_id(jid)):
+        folder /= component
+        if not regular(folder, directory=True):
+            return None
+    marker = folder / ".xyquant-state.json"
+    if not regular(marker) or marker.stat().st_size > 4096:
+        return None
+    try:
+        state = json.loads(marker.read_bytes())
+    except (ValueError, OSError):
+        return None
+    if (not isinstance(state, dict) or state.get("job_id") != jid or state.get("status") != "ready"
+            or not isinstance(state.get("path"), str)):
+        return None
+    target = Path(state["path"])
+    if target.parent != folder:
+        return None
+    name = check_filename(target.name)
+    size, digest = state.get("total"), state.get("sha256")
+    if (type(size) is not int or not 0 < size <= 1024 ** 3
+            or not isinstance(digest, str) or not HASH.fullmatch(digest)
+            or not matches(target, size, digest)):
+        return None
+    return dict(job_id=jid, status="ready", path=str(target), filename=name,
+                total=size, bytes=size, sha256=digest, legacy=True)
+
+
 def status(project, jid):
-    folder = job_folder(project, jid, False)
+    try:
+        folder = job_folder(project, jid, False)
+    except DownloadError as error:
+        if error.code == "not_found":
+            cached = legacy_ready(project, jid)
+            if cached:
+                return cached
+        raise
     state_file = folder / ".xyquant-state.json"
     if not regular(state_file) or state_file.stat().st_size > 4096:
         fail("not_found", "没有本地任务记录。")
@@ -162,9 +222,10 @@ def status(project, jid):
             if error.code != "busy":
                 raise
     if state["status"] == "ready":
-        target = Path(state["path"])
-        if target.parent != folder or not matches(target, state["total"], state["sha256"]):
+        target = state_target(folder, state)
+        if state.get("job_id") != jid or not matches(target, state["total"], state["sha256"]):
             fail("file_changed", "任务文件已移动、删除或发生变化。")
+        state["path"] = str(target)
     return state
 
 
@@ -238,7 +299,71 @@ def download_attempts(grant, part, size, checksum, update):
         time.sleep(pause)
 
 
-def save(project, job):
+def healthy_ready_state(folder, jid):
+    state_file = folder / ".xyquant-state.json"
+    if not regular(state_file) or state_file.stat().st_size > 4096:
+        return None
+    try:
+        state = json.loads(state_file.read_text(encoding="utf-8"))
+    except (ValueError, OSError):
+        return None
+    if not isinstance(state, dict) or state.get("status") != "ready" or state.get("job_id") != jid:
+        return None
+    total, checksum = state.get("total"), state.get("sha256")
+    if type(total) is not int or not 0 < total <= 1024 ** 3 or not isinstance(checksum, str) or not HASH.fullmatch(checksum):
+        return None
+    try:
+        target = state_target(folder, state)
+    except DownloadError:
+        return None
+    if not matches(target, total, checksum):
+        return None
+    return state
+
+
+def _cache_reuse_summary(
+    decision,
+    *,
+    reused,
+    verified_sha256,
+    job_id=None,
+    filename=None,
+    checksum=None,
+    miss_reason=None,
+    authorization_required=False,
+    warnings=(),
+):
+    resource = f"job:{job_id}:{filename}" if (job_id and filename) else (f"job:{job_id}" if job_id else "factor_export")
+    hits = []
+    misses = []
+    if decision == "hit":
+        hits.append({
+            "cache_kind": "factor_export",
+            "resource": resource,
+            "fingerprint": checksum,
+            "data_version": None,
+            "scope_verified": True,
+            "reused": bool(reused),
+        })
+    elif decision in ("miss", "rejected"):
+        misses.append({
+            "cache_kind": "factor_export",
+            "resource": resource,
+            "reason": miss_reason or ("checksum_mismatch" if decision == "rejected" else "not_found"),
+            "authorization_required": bool(authorization_required),
+        })
+    return {
+        "schema_version": "xyquant-rc15-cache-v1",
+        "decision": decision,
+        "reused": bool(reused),
+        "verified_sha256": bool(verified_sha256),
+        "hits": hits,
+        "misses": misses,
+        "warnings": list(warnings),
+    }
+
+
+def _save_with_cache(project, job):
     jid, name, size, checksum, grant = checked_job(job)
     folder = job_folder(project, jid, True)
     dest, part = folder / name, folder / ".xyquant.partial"
@@ -246,43 +371,152 @@ def save(project, job):
 
     def update(**changes):
         state.update(changes)
+        if state.get("status") != "ready" and healthy_ready_state(folder, jid) is not None:
+            return
         store(folder, state)
 
-    with file_lock(folder / ".xyquant.lock", deadline=time.time() + 30):
+    def record_failure(code):
         try:
+            update(status="failed", code=code)
+        except (DownloadError, OSError):
+            pass
+
+    with file_lock(folder / ".xyquant.lock", deadline=time.time() + 30):
+        entered_download = False
+        try:
+            existing_ready = healthy_ready_state(folder, jid)
+            if existing_ready is not None:
+                if (existing_ready["filename"] == name
+                        and existing_ready["total"] == size
+                        and existing_ready["sha256"] == checksum):
+                    cache_info = _cache_reuse_summary(
+                        "hit",
+                        reused=True,
+                        verified_sha256=True,
+                        job_id=jid,
+                        filename=name,
+                        checksum=checksum,
+                        warnings=("authorization_unverified_offline: 本地健康缓存核验命中，零网络请求复用",),
+                    )
+                    if existing_ready.get("bytes") != size:
+                        update(status="ready", bytes=size, filename=name, sha256=checksum)
+                        return dict(state, path=str(dest)), cache_info
+                    return dict(existing_ready, path=str(dest)), cache_info
+                if existing_ready["filename"] == name:
+                    fail("file_conflict", "目标文件存在且内容不同。")
+                fail("file_conflict", "该任务已有其他已就绪文件，与当前请求冲突。")
             if regular(dest):
                 if not matches(dest, size, checksum):
                     fail("file_conflict", "目标文件存在且内容不同。")
-            else:
-                update(status="queued")
-                with file_lock(folder.parent / ".xyquant-queue.lock", deadline=grant["expires_at"]):
-                    if regular(part):
-                        part.unlink()
-                    if shutil.disk_usage(folder).free < size:
-                        fail("disk_full", "目标磁盘空间不足。")
+                update(status="ready", bytes=size, filename=name, sha256=checksum)
+                cache_info = _cache_reuse_summary(
+                    "hit",
+                    reused=True,
+                    verified_sha256=True,
+                    job_id=jid,
+                    filename=name,
+                    checksum=checksum,
+                    warnings=("authorization_unverified_offline: 本地完整文件经 SHA-256 核验复用，零网络请求",),
+                )
+                return dict(state, path=str(dest)), cache_info
+            entered_download = True
+            update(status="queued")
+            with file_lock(folder.parent / ".xyquant-queue.lock", deadline=grant["expires_at"]):
+                if regular(part):
+                    part.unlink()
+                if shutil.disk_usage(folder).free < size:
+                    fail("disk_full", "目标磁盘空间不足。")
+                cached = legacy_ready(project, jid)
+                reused = (cached is not None and cached["filename"] == name
+                          and cached["total"] == size and cached["sha256"] == checksum)
+                if reused:
+                    with Path(cached["path"]).open("rb") as src, part.open("xb") as dst:
+                        shutil.copyfileobj(src, dst, CHUNK)
+                    if not matches(part, size, checksum):
+                        fail("file_changed", "旧版缓存文件在复制时发生变化。")
+                else:
                     download_attempts(grant, part, size, checksum, update)
-                    update(status="verifying", bytes=size)
-                    # Publish atomically without overwriting a file created concurrently.
-                    try:
-                        if os.name == "nt":
-                            os.rename(part, dest)
-                        else:
-                            os.link(part, dest)
-                    except FileExistsError:
-                        if not matches(dest, size, checksum):
-                            fail("file_conflict", "目标文件已被其他程序创建。")
-            update(status="ready", bytes=size, path=str(dest), sha256=checksum)
-            return state
+                update(status="verifying", bytes=size)
+                # Publish atomically without overwriting a file created concurrently.
+                try:
+                    if os.name == "nt":
+                        os.rename(part, dest)
+                    else:
+                        os.link(part, dest)
+                except FileExistsError:
+                    if not matches(dest, size, checksum):
+                        fail("file_conflict", "目标文件已被其他程序创建。")
+            update(status="ready", bytes=size, filename=name, sha256=checksum)
+            cache_info = _cache_reuse_summary(
+                "hit" if reused else "miss",
+                reused=reused,
+                verified_sha256=True,
+                job_id=jid,
+                filename=name,
+                checksum=checksum,
+                miss_reason=None if reused else "not_found",
+            )
+            return dict(state, path=str(dest)), cache_info
         except DownloadError as error:
-            update(status="failed", code=error.code)
+            if entered_download:
+                record_failure(error.code)
             raise
         except OSError as error:
             code = "disk_full" if error.errno == errno.ENOSPC else "local_io"
-            update(status="failed", code=code)
+            if entered_download:
+                record_failure(code)
             fail(code, "无法写入项目下载目录。")
         finally:
-            if regular(part):
+            if entered_download and regular(part):
                 part.unlink(missing_ok=True)
+
+
+def save(project, job):
+    result, _ = _save_with_cache(project, job)
+    return result
+
+
+def _build_execution_status(action, result, *, exit_code, cache_reuse=None):
+    if action == "save":
+        return adapt_download_result(result, exit_code=exit_code, cache_reuse=cache_reuse)
+    raw_status = result.get("status")
+    raw_code = result.get("code") if isinstance(result.get("code"), str) else None
+    raw_msg = result.get("message") if isinstance(result.get("message"), str) else None
+    if raw_status == "ready":
+        return evaluate_execution_status(
+            entry="factor-download",
+            operation="status",
+            exit_code=exit_code,
+            status=STATUS_SUCCESS,
+            legacy_status="ready",
+            authorization_state="unknown",
+            cache_reuse=cache_reuse,
+            warnings=("authorization_unverified_offline: 离线状态检查仅核验本地缓存完整性，不确认在线授权",),
+        )
+    if raw_status == "interrupted":
+        return evaluate_execution_status(
+            entry="factor-download",
+            operation="status",
+            exit_code=exit_code,
+            status=STATUS_RETRYABLE_ERROR,
+            legacy_status="interrupted",
+            reason_code="interrupted",
+            message="下载任务已中断，可使用同一任务编号重试",
+            cache_reuse=cache_reuse,
+        )
+    st, rc = classify_error(code=raw_code, message=raw_msg)
+    if raw_status in ("queued", "downloading", "verifying"):
+        st, rc = STATUS_RETRYABLE_ERROR, str(raw_status)
+    return evaluate_execution_status(
+        entry="factor-download",
+        operation="status",
+        exit_code=exit_code,
+        status=st,
+        legacy_status=str(raw_status) if raw_status is not None else None,
+        reason_code=rc,
+        message=raw_msg,
+        cache_reuse=cache_reuse,
+    )
 
 
 def main():
@@ -293,20 +527,79 @@ def main():
     inspect.add_argument("--project", required=True)
     inspect.add_argument("--job", required=True)
     args = parser.parse_args()
+    cache_reuse = None
+    job_id_hint = getattr(args, "job", None)
+    filename_hint = None
     try:
         if args.action == "save":
             raw = sys.stdin.buffer.read(262145)
             if len(raw) > 262144:
                 fail("invalid_manifest", "任务描述过大。")
-            result = save(args.project, json.loads(raw))
+            parsed = json.loads(raw)
+            if isinstance(parsed, dict):
+                if isinstance(parsed.get("id"), str) and JOB.fullmatch(parsed["id"]):
+                    job_id_hint = parsed["id"]
+                if isinstance(parsed.get("filename"), str):
+                    filename_hint = parsed["filename"]
+            result, cache_reuse = _save_with_cache(args.project, parsed)
         else:
             result = status(args.project, args.job)
+            if result.get("status") == "ready":
+                cache_reuse = _cache_reuse_summary(
+                    "hit",
+                    reused=False,
+                    verified_sha256=True,
+                    job_id=result.get("job_id"),
+                    filename=result.get("filename"),
+                    checksum=result.get("sha256"),
+                    warnings=("cache_available_not_yet_consumed: status 仅核验本地缓存可用，未执行实际复用",),
+                )
+            elif result.get("status") in ("interrupted", "queued", "downloading", "verifying"):
+                cache_reuse = _cache_reuse_summary(
+                    "miss",
+                    reused=False,
+                    verified_sha256=False,
+                    job_id=result.get("job_id") or job_id_hint,
+                    filename=result.get("filename"),
+                    miss_reason="other",
+                )
     except DownloadError as error:
         result = dict(status="failed", code=error.code, message=str(error))
+        if error.code in ("file_conflict", "file_changed", "checksum_mismatch"):
+            cache_reuse = _cache_reuse_summary(
+                "rejected",
+                reused=False,
+                verified_sha256=True,
+                job_id=job_id_hint,
+                filename=filename_hint,
+                miss_reason="checksum_mismatch",
+            )
+        elif error.code == "not_found":
+            cache_reuse = _cache_reuse_summary(
+                "miss",
+                reused=False,
+                verified_sha256=False,
+                job_id=job_id_hint,
+                filename=filename_hint,
+                miss_reason="not_found",
+            )
+        elif error.code in ("grant_expired", "permission_denied", "download_unavailable"):
+            cache_reuse = _cache_reuse_summary(
+                "miss",
+                reused=False,
+                verified_sha256=False,
+                job_id=job_id_hint,
+                filename=filename_hint,
+                miss_reason="expired" if error.code == "grant_expired" else "other",
+                authorization_required=True,
+            )
     except (ValueError, OSError, KeyError, TypeError, OverflowError):
         result = dict(status="failed", code="invalid_input", message="请检查任务信息和项目目录。")
-    print(json.dumps(result, ensure_ascii=True))
-    return int(result.get("status") == "failed")
+    exit_code = int(result.get("status") == "failed")
+    exec_status = _build_execution_status(args.action, result, exit_code=exit_code, cache_reuse=cache_reuse)
+    output = attach_execution_status(result, exec_status)
+    print(json.dumps(output, ensure_ascii=True))
+    return exit_code
 
 
 if __name__ == "__main__":

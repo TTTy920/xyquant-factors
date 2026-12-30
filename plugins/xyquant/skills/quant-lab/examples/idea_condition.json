@@ -1,0 +1,28 @@
+{
+  "mode": "condition",
+  "idea_id": "demo-condition",
+  "title": "合成样例：条件 A 对同期股票池",
+  "as_of": "2024-06-26",
+  "start": "2024-06-24",
+  "end": "2024-06-25",
+  "frequency": "daily",
+  "horizons": [1],
+  "conditions": {
+    "A": {
+      "factor": "DEMO_SIGNAL",
+      "op": "ge",
+      "threshold": 1
+    }
+  },
+  "dedup": {
+    "enabled": true,
+    "modes": ["edge", "non_overlap"],
+    "cooldown_sessions": 0
+  },
+  "sources": {
+    "calendar": "calendar.csv",
+    "prices": "prices.csv",
+    "factors": "factors.csv",
+    "universe": {"listed": true}
+  }
+}

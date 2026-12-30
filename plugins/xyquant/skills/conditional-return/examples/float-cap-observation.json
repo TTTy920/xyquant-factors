@@ -1,0 +1,47 @@
+{
+  "mode": "daily",
+  "start": "2025-01-02",
+  "end": "2025-03-31",
+  "as_of": "2025-05-15",
+  "oos_start": "2025-02-24",
+  "oos_rule_frozen": false,
+  "allow_observation_only": true,
+  "calendar": {
+    "path": "xyquant-data/inputs/datasets/trading-calendar/calendar.parquet",
+    "version": "hdf5-20261113-2015plus-r01",
+    "sha256": "258f20a020b1bc5cd4823881ea12d469c80dc9f971ce67df5304a8c2e63b364f"
+  },
+  "listed": {
+    "path": "xyquant-data/inputs/datasets/listed-history/listed.parquet",
+    "column": "listed",
+    "version": "hdf5-20261113-2015plus-r01",
+    "sha256": "65924d105a0d00f94efe71c9792e040117537cef9835461a1212fb352077a288"
+  },
+  "prices": {
+    "path": "xyquant-data/inputs/datasets/adjusted-prices/prices.parquet",
+    "version": "hdf5-20261113-2015plus-r01",
+    "sha256": "243be4a732c5b629c96507ef0a132df1e186bdaf83a9a7a171b67b67a3d8f47a"
+  },
+  "industry": {
+    "path": "xyquant-data/inputs/datasets/industry-classification/monthly.parquet",
+    "version": "hdf5-20261113-2015plus-r01",
+    "sha256": "5e86d27fbaeab4dd00d8a04e32d2e2eb26969433832ffabbfb26af31ae4840dd"
+  },
+  "pools": [{"id": "public_listed", "visibility": "public", "kind": "listed"}],
+  "horizons": [1, 5, 20, 60],
+  "entry_lag": 1,
+  "trigger": "edge",
+  "cooldown": 2,
+  "overlap": "drop",
+  "date_block_sessions": 5,
+  "natural_rule": "FloatCap 位于最高 30% 且 FloatCap 分位较 5 交易日前上升至少 2 个百分点",
+  "factors": {
+    "FloatCap": {
+      "path": "xyquant-data/inputs/datasets/attribution-market/2025.parquet",
+      "version": "hdf5-20261113-2015plus-r01",
+      "column": "float_cap",
+      "sha256": "df1129248f8f5f1049f662e9d7723b18f0627fbc689c02add1b7392dd2def6bc",
+      "availability": "observation"
+    }
+  }
+}

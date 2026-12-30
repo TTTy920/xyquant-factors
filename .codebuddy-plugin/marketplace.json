@@ -7,8 +7,8 @@
     {
       "name": "xyquant",
       "source": "./plugins/xyquant",
-      "version": "0.7.0",
-      "description": "查询已授权的量化因子和策略资料，下载数据，并在本地完成个股研究与持仓诊断、因子 RankIC 测试、多因子合成、智能选股与历史回测、组合收益归因。",
+      "version": "0.8.0",
+      "description": "查询已授权的量化因子和策略资料，下载数据，并在本地完成因子研究、智能选股与回测、个股研究与择时、投资想法验证、组合归因、基金和期货研究。",
       "category": "productivity"
     }
   ]

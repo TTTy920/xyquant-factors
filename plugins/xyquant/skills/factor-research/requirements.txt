@@ -1,0 +1,8 @@
+# Aggregated runtime dependencies for factor-research (rankic / lab / selection / export).
+# Official supported baseline: Python 3.10+ with pandas 2.x (<3) and pyarrow <25.
+numpy>=1.24,<3
+pandas>=2.0,<3
+pyarrow>=12,<25
+openpyxl>=3.1,<4
+# Optional read-only local HDF5 reference adapter; CSV/Parquet need no h5py.
+h5py>=3.10,<4

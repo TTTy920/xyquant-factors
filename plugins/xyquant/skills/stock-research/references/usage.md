@@ -74,7 +74,7 @@ python $entry diagnosis --stock 600519.SH --project $project --factor-job <任�
 python $entry run --mode diagnosis --project $project --request "$inbox\request.json" --jobs "$inbox\jobs.json" --attribution-version <归因版本> --manifest-sha256 <清单SHA-256> --context-stdin
 ```
 
-归因持仓包可通过 `python $entry save --kind holdings --project $project --job <任务ID>`（或兼容脚本 `mcp_transfer.py save --kind holdings ...`）经非回显 stdin 安全落盘。
+归因持仓包可通过 `python $entry save --kind holdings --project $project --job <任务ID>`（或兼容脚本 `mcp_transfer.py save --kind holdings ...`）经非回显 stdin 安全落盘；发起 `attribution_bundle` 导出前请先用 `../portfolio-attribution/scripts/download_original.py status` 核查同版本健康缓存避免重复导出，断流重试、`grant_expired` 同任务换票、快照过期重建与停止边界详见 [可信交接](host-transfer.md)。仅做 `profile` 或 `catalog_only` 诊断时无需下载预置持仓包。
 
 ### 4.2 全景研究 + 持仓诊断（`full`）
 
@@ -83,6 +83,10 @@ python $entry run --mode diagnosis --project $project --request "$inbox\request.
 ```powershell
 python $entry run --mode full --project $project --request "$inbox\request.json" --context "$inbox\context.json" --snapshots "$inbox\snapshots.json" --jobs "$inbox\jobs.json" --financing "$inbox\financing.json" --attribution-version <归因版本> --manifest-sha256 <清单SHA-256> --diagnosis-context "$inbox\diagnosis-context.json"
 ```
+
+完整研究默认检查画像和四因子判断。提供归因版本和清单摘要、选择 `--strategy`，或在上下文中提供 `holdings_catalog`，即请求持仓核验。只有持仓目录时可展示历史覆盖，完成核验仍需已校验的本地归因数据。未请求持仓时，`execution_status.warnings` 会提示该项已省略。
+
+请求项未完成但仍有可用画像或诊断内容时，返回 `partial_success`（退出码 0、`ok=false`），原因见 `execution_status.gaps`。若两部分均无有效内容，退出码为 2，按数据缺失或校验失败返回执行状态。报告文件仍可用于检查输入与数据缺口。
 
 `full` 模式下，四因子机械判断（`four-factor-30pct-v1`）与策略持仓、公司新闻严格隔离在独立分区与独立 Excel 工作表（`持仓诊断参考`、`策略持仓变化`、`公司新闻与影响`），不改变上方画像结论、`factors.csv` 或 `risks.csv`。
 

@@ -1,6 +1,6 @@
 # 部署和共享数据
 
-Python 3.10+，安装 `requirements.txt`。正式入口 `entry.py` 从 `xyquant-data/inputs/datasets/` 的扁平清单固定所有非持仓数据：`trading-calendar/calendar.parquet`、`attribution-market/YYYY.parquet`、`barra-exposures/YYYY.parquet` 和 `industry-classification/monthly.parquet`。行情等缺失时不回退。MCP `attribution_bundle` 或本地持仓只提供组合权重、基准权重和快照。下载后本地计算，客户持仓不上传。
+Python 3.10+，安装 `requirements.txt`。正式入口 `entry.py` 从 `xyquant-data/inputs/datasets/` 的扁平清单固定所有非持仓数据：`trading-calendar/calendar.parquet`、`attribution-market/YYYY.parquet`、`barra-exposures/YYYY.parquet` 和 `industry-classification/monthly.parquet`。行情等缺失时不回退。本地已具备合规且覆盖所选区间的四类基础数据时直接离线运行，无需下载；缺失时可由宿主通过 `query_stock_data` 的四个 `flat_inputs` 任务逐包交 `scripts/download_data.py` 安装（详见 `SKILL.md` 与 `../factor-download/SKILL.md`）。MCP `attribution_bundle`（由 `scripts/download_original.py` 管理，支持 `status` 预检与分段续传）或本地持仓只提供组合权重、基准权重和快照。下载后本地计算，客户持仓不上传。
 
 `--data-root`（或 `ATTRIBUTION_DATA_ROOT`）只指向项目内持仓输入的目录；不改变基础数据路径。自有持仓和基准权重放在 `xyquant-data/inputs/holdings/`；结果默认写入 `xyquant-data/results/portfolio-attribution/`，`--output-root` 只允许该目录内路径。
 
@@ -43,7 +43,7 @@ python scripts/entry.py inventory --data-root <本地数据根>
 python scripts/entry.py run --source preset --data-root <本地数据根> --method both --portfolio "300增强" --benchmark "沪深300" --start 2025-01-01 --end 2025-02-28 --frequency monthly
 ```
 
-stdout为JSON。完成状态可为success或partial_success；共同数据缺失或所有方法失败时退出码2并在stderr给出JSON错误。输出包括 `归因结果.xlsx`、`report.md`、`summary.md`、`metadata.json`，每次单独目录。`report.md` 是面向对话框的完整分析，包括总体收益、分期表现、行业贡献、风格暴露、数值解释、结论及适用范围；Excel保留全量明细，summary仅用于内部速览。数字底层为小数，报告收益率用%，贡献用百分点。默认不生成PDF或图像文件。`partial_success` 只交付完整跑通的方法，不混用各方法不同的样本区间。
+stdout为JSON。完成状态可为success或partial_success；共同数据缺失或所有方法失败时退出码2并在stderr给出JSON错误。所有入口均向后兼容附加 `execution_status`（`xyquant-rc15-execution-status-v1`），并在 `metadata.json` 持久化 `run_id`、离线脱敏预检摘要 `preflight` 与实际复用摘要 `cache_reuse`（严格区分 `planned_available` 计划可用与 `actual_reused` 实际 SHA-256 复用）。输出包括 `归因结果.xlsx`、`report.md`、`summary.md`、`metadata.json`，每次单独目录并在返回前核验本次产物完整性（防旧报告、缺失、损坏或 `FAILED.txt` 残留）。`report.md` 是面向对话框的完整分析，包括总体收益、分期表现、行业贡献、风格暴露、数值解释、结论及适用范围；Excel保留全量明细，summary仅用于内部速览。数字底层为小数，报告收益率用%，贡献用百分点。默认不生成PDF或图像文件。`partial_success` 即使退出码为0也必须明确标注状态且只交付完整跑通的方法，不混用各方法不同的样本区间、不补零、不自动缩期。
 
 回归参数 `regression.minimum` 默认100且至少12，`max_drop` 默认0.1，`condition_limit` 默认1e10。需回归秩11、样本足够、条件数稳定；参数是质量检查，不保证经济有效性。
 

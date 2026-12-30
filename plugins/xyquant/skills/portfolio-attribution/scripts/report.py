@@ -33,7 +33,13 @@ def build_report(tables,meta):
     sections=[f"# {text(meta['portfolio'])}组合收益归因报告",
               f"组合：{text(meta['portfolio'])}；基准：{text(meta['benchmark'])}；频率：{freq}。"
               f"请求区间为{meta['requested_start']}至{meta['requested_end']}，实际交易区间为"
-              f"{meta['effective_first_trading_date']}至{meta['effective_end']}，共{n}{unit}；期初快照为{meta['effective_start_snapshot']}。",
+              f"{meta['effective_first_trading_date']}至{meta['effective_end']}，共{n}{unit}；期初快照为{meta['effective_start_snapshot']}。"]
+    if meta.get("status") == "partial_success" and meta.get("method_errors"):
+        sections.append(
+            f"**执行状态：partial_success**——仅完成：{'、'.join(methods)}；"
+            f"未完成：{'、'.join(meta['method_errors'].keys())}（不补零、不自动缩期，不展示未完成方法的缩短区间结果）。"
+        )
+    sections += [
               "## 1. 总体表现",
               table(["指标","区间结果"],[["组合重建累计收益",pct(pr)],["基准重建累计收益",pct(br)],
                                         ["累计超额（两者复利收益之差）",pp(active)+"个百分点"],

@@ -1,0 +1,14 @@
+{
+  "as_of": "2024-02-08",
+  "source": {"kind": "adjusted_close", "path": "prices.csv"},
+  "calendar": "calendar.csv",
+  "indicator_config": {"breakout_window": 2},
+  "factors": "factors.csv",
+  "rules": {
+    "match": "all",
+    "conditions": [
+      {"name": "breakout", "kind": "compare", "left": "close", "op": ">", "right": "prior_high"},
+      {"name": "roe", "kind": "percentile", "factor": "roe_ttm", "op": ">=", "value": 75, "min_count": 2}
+    ]
+  }
+}

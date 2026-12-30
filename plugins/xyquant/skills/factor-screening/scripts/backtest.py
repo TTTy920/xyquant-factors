@@ -8,7 +8,22 @@ from math import isfinite, sqrt
 from pathlib import Path
 import os
 from statistics import mean, stdev
+import sys
 import tempfile
+import time
+
+_PLUGIN_ROOT = str(Path(__file__).resolve().parents[3])
+if _PLUGIN_ROOT not in sys.path:
+    sys.path.insert(0, _PLUGIN_ROOT)
+from shared.data_preflight import preflight_factor_operation
+from shared.execution_status import (
+    STATUS_SUCCESS,
+    attach_execution_status,
+    evaluate_execution_status,
+    new_run_id,
+    snapshot_output_dir,
+    verify_run_artifacts,
+)
 
 from backtest_engine import SHANGHAI, VERSION, run
 from datetime import datetime
@@ -213,6 +228,9 @@ def main():
     parser.add_argument("--snapshots", type=Path)
     parser.add_argument("--development", action="store_true")
     args = parser.parse_args()
+    run_id = new_run_id("backtest")
+    started_ns = time.time_ns()
+    before = snapshot_output_dir(args.out)
     try:
         require(not args.out.exists(), "输出目录已经存在")
         rule = read_json(args.rules.read_bytes())
@@ -241,8 +259,66 @@ def main():
             work.mkdir()
             publish(work, ledger, rule, config, manifest, digest)
             os.rename(work, args.out)
+        art = verify_run_artifacts(
+            args.out,
+            required_files=("metadata.json", "rules.json", "signals.json", "daily.csv", "performance.csv", "report.md", "report.html"),
+            before_snapshot=before,
+            started_at_ns=started_ns,
+        )
+        cov = manifest.get("coverage") or {}
+        cache_reuse = {
+            "schema_version": "xyquant-rc15-cache-v1",
+            "decision": "hit",
+            "status": "hit",
+            "reused": True,
+            "hit": True,
+            "verified_sha256": True,
+            "content_verified": True,
+            "fast_scan_only": False,
+            "covered_start": cov.get("start") or config.get("start"),
+            "covered_end": cov.get("end") or config.get("end"),
+            "hits": [{
+                "cache_kind": "market_bundle" if args.observation_project else "other",
+                "resource": "backtest_cache",
+                "fingerprint": digest,
+                "data_version": manifest.get("origin"),
+                "scope_verified": True,
+                "reused": True,
+            }],
+            "misses": [],
+            "warnings": [],
+        }
+        preflight = preflight_factor_operation(
+            "backtest",
+            project=args.observation_project or args.cache.parent,
+            start=config.get("start"),
+            end=config.get("end"),
+            as_of=config.get("end"),
+            cache_reuse=cache_reuse,
+        )
+        exec_status = evaluate_execution_status(
+            entry="stock-selection",
+            operation="backtest",
+            exit_code=0,
+            status=STATUS_SUCCESS,
+            legacy_status="success",
+            artifacts=art,
+            require_artifacts=True,
+            preflight=preflight,
+            cache_reuse=cache_reuse,
+            run_id=run_id,
+        )
     except (ValueError, OSError, KeyError, TypeError, ArithmeticError) as exc:
-        print(json.dumps(dict(status="error", message=str(exc)), ensure_ascii=True))
+        err_msg = str(exc)
+        exec_status = evaluate_execution_status(
+            entry="stock-selection",
+            operation="backtest",
+            exit_code=2,
+            legacy_status="error",
+            error_message=err_msg,
+            run_id=run_id,
+        )
+        print(json.dumps(attach_execution_status(dict(status="error", message=err_msg), exec_status), ensure_ascii=True))
         return 2
     except Exception as exc:
         from screen_engine import SynthesisError
@@ -250,10 +326,20 @@ def main():
         from xyquant_catalog import CatalogError
         from zipfile import BadZipFile
         if isinstance(exc, (SynthesisError, CatalogError, download.DownloadError, BadZipFile)):
-            print(json.dumps(dict(status="error", message=str(exc)), ensure_ascii=True))
+            err_msg = str(exc)
+            exec_status = evaluate_execution_status(
+                entry="stock-selection",
+                operation="backtest",
+                exit_code=2,
+                legacy_status="error",
+                error_code=getattr(exc, "code", None),
+                error_message=err_msg,
+                run_id=run_id,
+            )
+            print(json.dumps(attach_execution_status(dict(status="error", message=err_msg), exec_status), ensure_ascii=True))
             return 2
         raise
-    print(json.dumps(dict(status="success", output=str(args.out)), ensure_ascii=True))
+    print(json.dumps(attach_execution_status(dict(status="success", output=str(args.out)), exec_status), ensure_ascii=True))
     return 0
 
 

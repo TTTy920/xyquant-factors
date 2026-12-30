@@ -3,11 +3,31 @@
 import argparse
 import json
 from pathlib import Path
+import sys
+
+sys.dont_write_bytecode = True
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if sys.path[:1] != [_SCRIPTS_DIR]:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
 import numpy as np
 import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 from data_store import FACTORS, require, fingerprint
+
+
+def _lossless_column_equal(expected, actual):
+    """Compare values and nulls exactly, ignoring only Arrow text storage width/encoding."""
+    if pa.types.is_dictionary(expected.type):
+        expected = expected.cast(expected.type.value_type)
+    if pa.types.is_dictionary(actual.type):
+        actual = actual.cast(actual.type.value_type)
+    # Parquet BYTE_ARRAY carries UTF-8 text but not Arrow's offset width.
+    if {expected.type, actual.type} == {pa.string(), pa.large_string()}:
+        expected = expected.cast(pa.large_string())
+        actual = actual.cast(pa.large_string())
+    return expected.equals(actual)
 
 
 def migrate(barra_root,brinson_root,destination):
@@ -38,12 +58,7 @@ def migrate(barra_root,brinson_root,destination):
         restored=pq.read_table(path)
         require(restored.num_rows==table.num_rows and restored.column_names==table.column_names,"Parquet结构回读失败",path=relative)
         for column in table.column_names:
-            original,again=table[column],restored[column]
-            if pa.types.is_dictionary(original.type):
-                original=original.cast(original.type.value_type)
-            if pa.types.is_dictionary(again.type):
-                again=again.cast(again.type.value_type)
-            require(original.equals(again),"Parquet无损回读失败",path=relative,column=column)
+            require(_lossless_column_equal(table[column],restored[column]),"Parquet无损回读失败",path=relative,column=column)
         files.append({"path":relative,"rows":table.num_rows,"columns":table.num_columns,
                       "bytes":path.stat().st_size,"sha256":fingerprint(path)["sha256"]})
     def write_frame(frame,relative):

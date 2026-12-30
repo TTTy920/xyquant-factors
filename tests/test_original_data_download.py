@@ -43,15 +43,37 @@ class OriginalDataDownloadTests(unittest.TestCase):
                 archive.writestr(extra, b'outside')
         return {'id': '1' * 32, 'status': 'ready', 'tool': 'query_stock_data',
                 'datasets': ['original_attribution'], 'data_version': self.version,
+                'download': {'url': download.ORIGIN + '/factors/api/attribution-data/' + '1' * 32,
+                             'ticket': 'x' * 40, 'expires_at': self.expiry + 300},
                 'bytes': path.stat().st_size, 'sha256': download.digest(path),
                 'manifest_sha256': hashlib.sha256(raw).hexdigest(), 'expires_at': self.expiry}
+
+    def test_shared_transport_uses_each_downloaders_own_manifest(self):
+        for tool, topic, contract, kind in (
+            ("query_ipo_data", "ipo", "xyquant-ipo-data-v1", "ipo"),
+            ("query_market_observation", "divergence_inputs", "xyquant-divergence-inputs-v1", "divergence_inputs"),
+            ("query_stock_data", "flat_inputs", "xyquant-flat-data-v1", "dataset_bundle"),
+            ("query_rankic_data", "flat_inputs", "xyquant-flat-data-v1", "dataset_bundle"),
+        ):
+            with self.subTest(tool=tool):
+                payload = tool.encode()
+                part = self.project / "bundle.part"
+                part.write_bytes(payload)
+                job = dict(tool=tool, datasets=[topic], server_contract=contract, data_version="test-v1",
+                           bytes=len(payload), sha256=hashlib.sha256(payload).hexdigest(), manifest_sha256="a"*64)
+                target = self.project / (tool + ".zip")
+                with patch.object(download.resume, "fetch", return_value=part) as fetch:
+                    download.transfer(job, target)
+                    self.assertEqual(fetch.call_args.args[-1], kind)
+                self.assertEqual(target.read_bytes(), payload)
 
     def test_downloaded_bytes_and_new_jobs_reuse_one_version_without_http(self):
         job = self.job()
         with patch.object(download, 'transfer', side_effect=AssertionError('unexpected network')):
             self.assertEqual(download.check(self.project, self.version, job['manifest_sha256'])['status'], 'missing')
             first = download.save(job, self.project)
-            second = download.save({**job, 'id': '2' * 32}, self.project)
+            new_grant = {**job['download'], 'url': download.ORIGIN + '/factors/api/attribution-data/' + '2' * 32}
+            second = download.save({**job, 'id': '2' * 32, 'download': new_grant}, self.project)
         self.assertEqual(first, second)
         for name, value in self.files.items():
             self.assertEqual((Path(first['data_root']) / name).read_bytes(), value)

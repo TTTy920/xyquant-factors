@@ -11,8 +11,8 @@ from zipfile import BadZipFile, ZipFile
 from rankic_engine import iso_date, is_a_share, normalize_code
 from rankic_inputs import DataContractError
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "shared"))
-import xyquant_download as download
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "factor-download/scripts"))
+import download
 from mcp_receive import MAX_JOB_BYTES, receive_job
 sys.path.pop(0)
 

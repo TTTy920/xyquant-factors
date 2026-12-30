@@ -93,7 +93,9 @@ def manifest_value(raw, expected, *, job=None):
                 and all(isinstance(c,str) and re.fullmatch(r'[0-9]{6}\.(SH|SZ|BJ)',c) for c in codes)
                 and len(set(codes))==len(codes), '服务器股票范围无效')
     if job is not None:
-        for key in ('server_contract','data_version','snapshot_id','bundle_group','dataset_ids','expires_at'):
+        # The job is queued before its archive is built. Their clocks may differ.
+        require(valid_expiry(job.get('expires_at')), '基础数据任务已过期')
+        for key in ('server_contract','data_version','snapshot_id','bundle_group','dataset_ids'):
             require(value.get(key)==job.get(key), '数据包与授权任务不一致')
     return value
 
@@ -106,6 +108,10 @@ def verify_source(project, name, *, verify_files=False):
     record=json.loads(receipt.read_text(encoding='utf-8'))
     raw=json.dumps(record['manifest'],ensure_ascii=False,sort_keys=True,separators=(',',':'),allow_nan=False).encode()+b'\n'
     bundle=manifest_value(raw,record['manifest_sha256'])
+    # Preserve the original manifest bytes and enforce the earlier deadline.
+    deadline=record.get('job_expires_at',bundle['expires_at'])
+    require(valid_expiry(deadline),'基础数据任务已过期，请重新查询和下载')
+    bundle['expires_at']=min(deadline,bundle['expires_at'])
     require(name in bundle['dataset_ids'], '服务器数据来源记录不适用于此目录')
     manifest_path=data_path(project,('inputs','datasets',name),folder/'manifest.json',directory=False)
     require(manifest_path.is_file() and manifest_path.stat().st_size<=4*1024**2, '数据集清单缺失或过大')
@@ -146,10 +152,12 @@ def save(project, job):
     scratch=data_path(project,('.scratch','datasets'),create=True)
     with file_lock(parent/'.xyquant-install.lock', deadline=time.time()+30):
         try:
+            deadline=job['expires_at']
             for name in GROUPS[group]:
                 cached=verify_source(project,name,verify_files=True)
+                deadline=min(deadline,cached['expires_at'])
                 require(cached['snapshot_id']==job['snapshot_id'],'刷新数据包')
-            return {'status':'ready','datasets':list(GROUPS[group]),'data_root':str(parent),'expires_at':job['expires_at']}
+            return {'status':'ready','datasets':list(GROUPS[group]),'data_root':str(parent),'expires_at':deadline}
         except (OSError,ValueError,KeyError,TypeError):
             pass
         require(shutil.disk_usage(parent).free>=3*job['bytes'],'本地空间不足以下载并校验基础数据包')
@@ -173,7 +181,7 @@ def save(project, job):
                         for block in iter(lambda:src.read(1024*1024),b''):
                             size+=len(block);require(size<=spec['bytes'],'数据文件超过声明大小');h.update(block);dst.write(block)
                     require(size==spec['bytes'] and h.hexdigest()==spec['sha256'],'数据文件校验失败')
-                receipt=json.dumps({'manifest':bundle,'manifest_sha256':job['manifest_sha256']},ensure_ascii=False,allow_nan=False)
+                receipt=json.dumps({'manifest':bundle,'manifest_sha256':job['manifest_sha256'],'job_expires_at':job['expires_at']},ensure_ascii=False,allow_nan=False)
                 for name in GROUPS[group]:
                     folder=temp/'datasets'/name
                     manifest=json.loads((folder/'manifest.json').read_text(encoding='utf-8'))
@@ -195,4 +203,4 @@ def save(project, job):
                 for target in reversed(installed):shutil.rmtree(target)
                 for target,backup in reversed(replaced):backup.rename(target)
                 raise
-        return {'status':'ready','datasets':list(GROUPS[group]),'data_root':str(parent),'expires_at':job['expires_at']}
+        return {'status':'ready','datasets':list(GROUPS[group]),'data_root':str(parent),'expires_at':min(job['expires_at'],bundle['expires_at'])}

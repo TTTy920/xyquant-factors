@@ -37,6 +37,16 @@ def _canonical_date(value):
     return iso_date(value)
 
 
+def _map_distinct(column, convert):
+    """Apply the scalar contract once per distinct value in a homogeneous batch."""
+    indices, unique = pd.factorize(column, sort=False)
+    if (indices < 0).any():
+        # Keep the original scalar validation and error ordering for missing values.
+        return column.map(convert)
+    converted = pd.Series(unique).map(convert)
+    return pd.Series(converted.array.take(indices), index=column.index)
+
+
 def _parquet_row_groups(parquet, date_column, selected_dates):
     """Conservatively prune by date bounds; missing/ambiguous statistics stay readable."""
     if selected_dates is None:
@@ -81,8 +91,11 @@ class _Table:
         self.info['input_schema_sha256'] = hashlib.sha256(json.dumps(columns, ensure_ascii=True).encode()).hexdigest()
         self.db = sqlite3.connect(str(cache_dir / (role + '.sqlite')))
         stack.callback(self.db.close)
-        self.db.execute('CREATE TABLE data (date TEXT, stock_code TEXT, value REAL, PRIMARY KEY(date, stock_code))')
+        # One B-tree enforces uniqueness, stores values and serves ordered daily queries.
+        self.db.execute('CREATE TABLE data (date TEXT, stock_code TEXT, value REAL, '
+                        'PRIMARY KEY(date, stock_code)) WITHOUT ROWID')
         if spec['format'] == 'csv':
+            map_dates = map_codes = _map_distinct
             batches = pd.read_csv(path, dtype={columns[0]: 'string', **({columns[1]: 'string'} if value_key else {})},
                                   chunksize=100000, encoding='utf-8-sig')
             stack.callback(batches.close)
@@ -91,14 +104,23 @@ class _Table:
             import pyarrow.parquet as pq
             parquet = pq.ParquetFile(path)
             stack.callback(parquet.close)
-            if not set(columns).issubset(parquet.schema_arrow.names):
+            schema = parquet.schema_arrow
+            if not set(columns).issubset(schema.names):
                 raise DataContractError('missing required columns')
+
+            def text(t):
+                return pa.types.is_string(t) or pa.types.is_large_string(t)
+
+            types = dict(zip(schema.names, schema.types))
+            date_type = types[columns[0]]
+            map_dates = (_map_distinct if text(date_type) or pa.types.is_date(date_type)
+                         or pa.types.is_timestamp(date_type) else pd.Series.map)
+            map_codes = _map_distinct if value_key and text(types[columns[1]]) else pd.Series.map
             if mcp_scope is not None:
-                schema = parquet.schema_arrow
-                dt, cd, alpha = (schema.field(column).type for column in columns)
-                text = lambda t: pa.types.is_string(t) or pa.types.is_large_string(t)
-                if (len(schema) != 3 or not (pa.types.is_date(dt) or text(dt)
-                        or (pa.types.is_timestamp(dt) and dt.tz is None)) or not text(cd)
+                date_type = schema.field(columns[0]).type
+                cd, alpha = (schema.field(column).type for column in columns[1:])
+                if (len(schema) != 3 or not (pa.types.is_date(date_type) or text(date_type)
+                        or (pa.types.is_timestamp(date_type) and date_type.tz is None)) or not text(cd)
                         or not (pa.types.is_floating(alpha) or pa.types.is_integer(alpha))):
                     raise DataContractError('unexpected MCP factor Parquet schema')
             row_groups = _parquet_row_groups(parquet, columns[0], selected_dates)
@@ -109,30 +131,34 @@ class _Table:
         else:
             raise DataContractError('unsupported table format')
         all_dates = set()
+        check_stock_scope = mcp_scope is not None and bool(mcp_scope['codes'])
         for frame in batches:
             if not set(columns).issubset(frame.columns):
                 raise DataContractError('missing required columns')
             frame = frame[columns].copy()
             frame.columns = keys
-            frame['date'] = frame['date'].map(_canonical_date)
+            frame['date'] = map_dates(frame['date'], _canonical_date)
             if mcp_scope is not None:
                 if not frame['date'].between(mcp_scope['start'], mcp_scope['end']).all():
                     raise DataContractError('factor export contains dates outside the request')
-                if mcp_scope['codes'] and not frame['stock_code'].map(normalize_code).isin(mcp_scope['codes']).all():
-                    raise DataContractError('factor export contains stocks outside the request')
+                if check_stock_scope:
+                    frame['stock_code'] = map_codes(frame['stock_code'], normalize_code)
+                    if not frame['stock_code'].isin(mcp_scope['codes']).all():
+                        raise DataContractError('factor export contains stocks outside the request')
             if selected_dates is not None:
                 frame = frame[frame['date'].isin(selected_dates)]
             if value_key:
-                frame['stock_code'] = frame['stock_code'].map(normalize_code)
+                if not check_stock_scope:
+                    frame['stock_code'] = map_codes(frame['stock_code'], normalize_code)
                 values = pd.to_numeric(frame[value_key], errors='raise').astype(float)
-                records = ((d, c, float(v)) for d, c, v in zip(frame['date'], frame['stock_code'], values))
+                records = zip(frame['date'], frame['stock_code'], values)
             else:
                 records = ((d, '', 0.0) for d in frame['date'])
             try:
                 self.db.executemany('INSERT INTO data VALUES (?, ?, ?)', records)
             except sqlite3.IntegrityError as exc:
                 raise DataContractError('duplicate date/security keys') from exc
-            all_dates.update(frame['date'])
+            all_dates.update(frame['date'].unique())
         self.db.commit()
         self.dates = sorted(all_dates)
         self.assert_unchanged()

@@ -1,0 +1,20 @@
+{
+  "start": "2025-01-23",
+  "end": "2025-02-07",
+  "as_of": "2025-02-07",
+  "mode": "daily",
+  "calendar": {
+    "path": "plugins/xyquant/skills/factor-change/examples/calendar.csv",
+    "source": "example-calendar", "version": "demo-1", "coverage_end": "2025-02-07"
+  },
+  "pool": {"type": "observed", "source": "example-observed", "version": "demo-1"},
+  "factors": {"demo_roe": {"direction": "higher", "unit": "percentage_points", "trailing": 2}},
+  "factor_sources": [{
+    "path": "plugins/xyquant/skills/factor-change/examples/panel.csv",
+    "source": "synthetic-example", "version": "demo-1", "point_in_time": true
+  }],
+  "rules": [
+    {"id": "better_in_fixed_pool", "factor": "demo_roe", "window": "trading", "periods": 1, "metric": "fixed_rank_pct_delta", "op": ">", "value": 0},
+    {"id": "absolute_improvement", "factor": "demo_roe", "window": "trading", "periods": 1, "metric": "directed_delta", "op": ">", "value": 0}
+  ]
+}

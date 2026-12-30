@@ -1,0 +1,23 @@
+{
+  "mode": "daily",
+  "start": "2025-03-03",
+  "end": "2025-03-05",
+  "as_of": "2025-03-05",
+  "calendar": "plugins/xyquant/skills/stock-similarity/examples/calendar.csv",
+  "target": {"code": "001309.SZ"},
+  "pool": {"kind": "authorized", "authorization": "panel"},
+  "sources": [{
+    "path": "plugins/xyquant/skills/stock-similarity/examples/panel.csv",
+    "sha256": "2639ce057f0803e07b12710c9e71654a19c00915d033d486abbb349305917c0f",
+    "version": "synthetic-example-v1",
+    "basis": "declared_available_date"
+  }],
+  "rules": {
+    "method": "percentile",
+    "top_k": 2,
+    "max_distance": 0.30,
+    "min_match_features": 2,
+    "features": [{"factor": "ROE_TTM", "weight": 1}, {"factor": "EP_TTM", "weight": 1}],
+    "conditions": [{"factor": "CFROE_TTM", "op": "gt", "rhs": "target"}]
+  }
+}

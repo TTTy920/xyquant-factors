@@ -39,7 +39,12 @@ class PackageTest(unittest.TestCase):
             self.assertEqual(portable["type"], "streamable-http")
             self.assertEqual(portable["url"], servers["xyquant"]["url"])
             skills = {s.parent.name for s in (pkg / "skills").glob("*/SKILL.md")}
-            self.assertEqual(skills, {"factor-download", "portfolio-attribution", "xyquant-login", "factor-rankic", "stock-research", "factor-screening", "factor-synthesis", "futures-member-diagnosis", "futures-strategy-comparison", "equity-basis-analysis", "equity-relative-value", "equity-roll-hedge", "ipo-return-calculator", "cross-asset-market-review", "single-asset-lppls", "etf-index-allocation-research", "fund-quarterly-viewpoint-analysis", "active-equity-fund-visuals", "indicator-divergence-backtest", "a-share-industry-capital-flow-monitor", "industry-rotation-backtest", "fixed-income-plus-return-contribution-analysis", "fund-holdings-allocation-research", "fund-portfolio-characteristics", "gildata-index-replication", "earnings-score-offline"})
+            self.assertEqual(skills, {"factor-download", "portfolio-attribution", "xyquant-login", "factor-research", "stock-research", "stock-selection", "stock-timing", "quant-lab", "futures-member-diagnosis", "futures-strategy-comparison", "equity-basis-analysis", "equity-relative-value", "equity-roll-hedge", "ipo-return-calculator", "cross-asset-market-review", "single-asset-lppls", "etf-index-allocation-research", "fund-quarterly-viewpoint-analysis", "active-equity-fund-visuals", "indicator-divergence-backtest", "a-share-industry-capital-flow-monitor", "industry-rotation-backtest", "fixed-income-plus-return-contribution-analysis", "fund-holdings-allocation-research", "fund-portfolio-characteristics", "gildata-index-replication", "earnings-score-offline"})
+            for name in skills:
+                guide = (pkg / "skills" / name / "SKILL.md").read_text(encoding="utf-8-sig")
+                self.assertNotIn("query_barra_data", guide)
+            for path in ("scripts/barra_data.py", "references/barra-data.md"):
+                self.assertTrue((pkg / "skills/portfolio-attribution" / path).is_file())
             skill_source = ROOT / "plugins/xyquant/skills/portfolio-attribution"
             skill_package = pkg / "skills/portfolio-attribution"
             for source in skill_source.rglob("*"):

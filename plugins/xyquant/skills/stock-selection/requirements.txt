@@ -1,0 +1,9 @@
+# Aggregated runtime dependencies for stock-selection
+# (score / screen / change / combine / backtest / selection-to-strategy / learn / diagnose / optimize / freeze / evaluate / screen-frozen).
+# Official supported baseline: Python 3.10+ with pandas 2.x (<3) and pyarrow <25.
+numpy>=1.24,<3
+pandas>=2.1,<3
+pyarrow>=14,<25
+openpyxl>=3.1,<4
+tzdata>=2024.1
+XlsxWriter>=3.2,<4

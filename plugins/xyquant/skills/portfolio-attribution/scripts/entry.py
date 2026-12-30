@@ -5,21 +5,30 @@ import copy
 import json
 import os
 from pathlib import Path
+import re
 import shutil
+import stat
 import subprocess
 import sys
 import uuid
 
+sys.dont_write_bytecode = True
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if sys.path[:1] != [_SCRIPTS_DIR]:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
 import numpy as np
 import pandas as pd
+import rc15_bridge
 from data_store import Store, DataError, FREQUENCIES, fingerprint, require
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
-from xyquant_data import ATTRIBUTION_RESULTS, HOLDINGS_INPUTS, data_path
+from xyquant_data import ATTRIBUTION_RESULTS, HOLDINGS_INPUTS, check_kind, data_path
 from xyquant_catalog import relative
 sys.path.pop(0)
 
 BASE = Path(__file__).resolve().parents[1]
+_INPUT_DIR_RE = re.compile(r"^[0-9a-f]{32}$")
 CASH = {"CNY", "CASH", "现金"}
 ALIASES = {
     "date": ("date", "日期"),
@@ -71,10 +80,88 @@ def read_weights(path, kind, name):
     return stocks, pd.DataFrame(snapshots), before
 
 
-def local_data(args):
+def _is_reparse_or_link(st):
+    return stat.S_ISLNK(st.st_mode) or bool(getattr(st, "st_file_attributes", 0) & 0x400)
+
+
+def _safe_rmtree_verified(root):
+    try:
+        st = root.lstat()
+    except FileNotFoundError:
+        return
+    if _is_reparse_or_link(st) or not stat.S_ISDIR(st.st_mode):
+        raise OSError("拒绝清理非常规临时输入目录")
+    with os.scandir(root) as entries:
+        for entry in entries:
+            child = Path(entry.path)
+            child_st = entry.stat(follow_symlinks=False)
+            if _is_reparse_or_link(child_st):
+                raise OSError("拒绝穿越符号链接或重解析点")
+            if stat.S_ISDIR(child_st.st_mode):
+                _safe_rmtree_verified(child)
+            elif stat.S_ISREG(child_st.st_mode):
+                child.unlink()
+            else:
+                raise OSError("拒绝清理非常规临时条目")
+    root.rmdir()
+
+
+def _create_temp_input(project, output_root):
+    inputs_parent = data_path(project, ATTRIBUTION_RESULTS, output_root / "_inputs", directory=True, create=False)
+    created_inputs_parent = not check_kind(inputs_parent, directory=True)
+    for _ in range(5):
+        inputs_parent = data_path(project, ATTRIBUTION_RESULTS, output_root / "_inputs", directory=True, create=True)
+        candidate = inputs_parent / uuid.uuid4().hex
+        verified = data_path(project, ATTRIBUTION_RESULTS, candidate, directory=True, create=False)
+        try:
+            verified.mkdir(mode=0o700, exist_ok=False)
+        except (FileExistsError, FileNotFoundError):
+            continue
+        check_kind(verified, directory=True)
+        return verified, created_inputs_parent
+    raise OSError("无法创建唯一的临时输入目录")
+
+
+def _cleanup_temp_input(project, output_root, temp_root, *, created_inputs_parent=False, protected=()):
+    if temp_root is None:
+        return
+    temp_root = Path(temp_root)
+    if not _INPUT_DIR_RE.fullmatch(temp_root.name):
+        return
+    try:
+        managed_output = data_path(project, ATTRIBUTION_RESULTS, output_root, directory=True, create=False)
+        inputs_parent = data_path(project, ATTRIBUTION_RESULTS, managed_output / "_inputs", directory=True, create=False)
+        verified_root = data_path(project, ATTRIBUTION_RESULTS, temp_root, directory=True, create=False)
+    except (ValueError, OSError):
+        return
+    if verified_root != temp_root or verified_root.parent != inputs_parent:
+        return
+    for guard in protected:
+        if not guard:
+            continue
+        try:
+            guard_path = Path(os.path.abspath(Path(guard).expanduser()))
+        except OSError:
+            return
+        if verified_root == guard_path or guard_path.is_relative_to(verified_root):
+            return
+    try:
+        if check_kind(verified_root, directory=True):
+            _safe_rmtree_verified(verified_root)
+    except OSError:
+        return
+    if created_inputs_parent:
+        try:
+            if check_kind(inputs_parent, directory=True):
+                inputs_parent.rmdir()
+        except OSError:
+            pass
+
+
+def _prepare_local_data(args):
     base = Store(args.data_root, holdings_only=True)
     if args.source == "preset" and not args.benchmark_holdings:
-        return base.root, {"source": "preset"}
+        return base.root, {"source": "preset"}, None, False
     frequency = FREQUENCIES.get(args.frequency)
     require(frequency is not None, "频率仅支持日、周、月")
     catalog = {key: copy.deepcopy(base.catalog[key]) for key in ("schema_version", "snapshots", "portfolios", "benchmarks")}
@@ -84,35 +171,51 @@ def local_data(args):
     if args.benchmark_holdings:
         replacements.append(("benchmark", args.benchmark, args.benchmark_holdings))
     converted = [(kind, name, *read_weights(path, kind, name)) for kind, name, path in replacements]
-    root = data_path(args.project, ATTRIBUTION_RESULTS, args.output_root / "_inputs" / uuid.uuid4().hex, create=True)
-    shared = set()
-    for key in ("portfolios", "benchmarks"):
-        shared.update(value["path"] for value in catalog[key].values())
-    for name in sorted(shared):
-        source = base.path(name)
-        target = root.joinpath(*relative(name))
+    root, created_inputs_parent = _create_temp_input(args.project, args.output_root)
+    protected = (args.data_root, args.holdings, args.benchmark_holdings, args.output_root)
+    try:
+        shared = set()
+        for key in ("portfolios", "benchmarks"):
+            shared.update(value["path"] for value in catalog[key].values())
+        for name in sorted(shared):
+            source = base.path(name)
+            target = root.joinpath(*relative(name))
+            target.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                os.link(source, target)
+            except OSError:
+                shutil.copy2(source, target)
+        snapshots = base.read(catalog["snapshots"])
+        sources = []
+        for kind, name, weights, new_snapshots, origin in converted:
+            name_path = "weights/user_" + kind + ".parquet"
+            (root / "weights").mkdir(exist_ok=True)
+            weights.to_parquet(root / name_path, index=False, compression="zstd")
+            key = "portfolios" if kind == "portfolio" else "benchmarks"
+            catalog[key] = {name: {"path": name_path, "frequencies": [frequency], "aliases": []}}
+            snapshots = pd.concat([snapshots.loc[snapshots.kind != kind], new_snapshots], ignore_index=True)
+            sources.append({"kind": kind, **origin})
+        target = root.joinpath(*relative(catalog["snapshots"]))
         target.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            os.link(source, target)
-        except OSError:
-            shutil.copy2(source, target)
-    snapshots = base.read(catalog["snapshots"])
-    sources = []
-    for kind, name, weights, new_snapshots, origin in converted:
-        name_path = "weights/user_" + kind + ".parquet"
-        (root / "weights").mkdir(exist_ok=True)
-        weights.to_parquet(root / name_path, index=False, compression="zstd")
-        key = "portfolios" if kind == "portfolio" else "benchmarks"
-        catalog[key] = {name: {"path": name_path, "frequencies": [frequency], "aliases": []}}
-        snapshots = pd.concat([snapshots.loc[snapshots.kind != kind], new_snapshots], ignore_index=True)
-        sources.append({"kind": kind, **origin})
-    target = root.joinpath(*relative(catalog["snapshots"]))
-    target.parent.mkdir(parents=True, exist_ok=True)
-    snapshots.to_parquet(target, index=False, compression="zstd")
-    (root / "catalog.json").write_text(json.dumps(catalog, ensure_ascii=False, indent=2), encoding="utf-8")
-    info = {"source": args.source, "input_data_root": str(root), "holdings_files": sources}
-    (root / "input-source.json").write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
-    base.verify_unchanged()
+        snapshots.to_parquet(target, index=False, compression="zstd")
+        (root / "catalog.json").write_text(json.dumps(catalog, ensure_ascii=False, indent=2), encoding="utf-8")
+        info = {"source": args.source, "input_data_root": str(root), "holdings_files": sources}
+        (root / "input-source.json").write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
+        base.verify_unchanged()
+    except BaseException:
+        _cleanup_temp_input(
+            args.project,
+            args.output_root,
+            root,
+            created_inputs_parent=created_inputs_parent,
+            protected=protected,
+        )
+        raise
+    return root, info, root, created_inputs_parent
+
+
+def local_data(args):
+    root, info, _, _ = _prepare_local_data(args)
     return root, info
 
 
@@ -139,6 +242,10 @@ def main():
             parser.error("source=user 必须提供 --holdings；不会改用预置策略")
         if args.source == "preset" and args.holdings:
             parser.error("source=preset 不接收 --holdings；自带持仓请用 source=user")
+    created_root = None
+    created_inputs_parent = False
+    succeeded = False
+    protected = ()
     try:
         info = None
         args.data_root = data_path(args.project, (), args.data_root)
@@ -149,27 +256,57 @@ def main():
                 if path:
                     setattr(args, field, data_path(args.project, HOLDINGS_INPUTS, path, directory=False))
             args.output_root = data_path(args.project, ATTRIBUTION_RESULTS, args.output_root, create=True)
-            data, info = local_data(args)
+            protected = (args.data_root, args.holdings, args.benchmark_holdings, args.output_root)
+            data, info, created_root, created_inputs_parent = _prepare_local_data(args)
         else:
             data = args.data_root
-        cmd = [sys.executable, "-X", "utf8", str(BASE / "scripts" / "attribute.py"), args.command,
-               "--data-root", str(data), "--flat-project", str(args.project.resolve())]
-        if args.command == "run":
-            for key in ("portfolio", "benchmark", "start", "end", "frequency", "method", "output_root"):
-                cmd += ["--" + key.replace("_", "-"), str(getattr(args, key))]
+
+        flat_project = args.project.resolve()
+        if created_root is None:
+            from attribute import run_command
+
+            args.data_root = data
+            args.flat_project = flat_project
+            return run_command(args, input_source=info)
+
+        # Keep staged user inputs isolated until the child returns a usable result.
+        cmd = [sys.executable, *(["-I"] if sys.flags.isolated else []), "-B", "-X", "utf8",
+               str(BASE / "scripts" / "attribute.py"), "run",
+               "--data-root", str(data), "--flat-project", str(flat_project)]
+        for key in ("portfolio", "benchmark", "start", "end", "frequency", "method", "output_root"):
+            cmd += ["--" + key.replace("_", "-"), str(getattr(args, key))]
         result = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8")
-        if result.returncode == 0 and info is not None:
+        if result.returncode == 0:
             reply = json.loads(result.stdout)
+            exec_st = reply.get("execution_status") if isinstance(reply, dict) else None
+            usable_ok = not isinstance(exec_st, dict) or exec_st.get("usable_result") is True
+            if isinstance(reply, dict) and reply.get("status") in {"success", "partial_success"} and usable_ok:
+                succeeded = True
             reply["input_source"] = info
-            print(json.dumps(reply, ensure_ascii=False, indent=2))
+            print(json.dumps(reply, ensure_ascii=False, indent=2, allow_nan=False))
         else:
             sys.stdout.write(result.stdout)
         sys.stderr.write(result.stderr)
         return result.returncode
     except (DataError, OSError, ValueError, KeyError, TypeError) as error:
-        print(json.dumps({"status": "error", "message": str(error),
-                          "details": getattr(error, "details", {})}, ensure_ascii=False), file=sys.stderr)
+        err_payload = rc15_bridge.evaluate_attribution_error(
+            message=str(error),
+            details=getattr(error, "details", {}),
+            requested_method=getattr(args, "method", None),
+            operation=args.command,
+            exit_code=2,
+        )
+        print(json.dumps(err_payload, ensure_ascii=False, allow_nan=False), file=sys.stderr)
         return 2
+    finally:
+        if not succeeded and created_root is not None:
+            _cleanup_temp_input(
+                args.project,
+                args.output_root,
+                created_root,
+                created_inputs_parent=created_inputs_parent,
+                protected=protected,
+            )
 
 
 if __name__ == "__main__":

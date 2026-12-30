@@ -13,8 +13,23 @@ from zipfile import ZipFile
 
 import pyarrow as pa
 import pyarrow.parquet as pq
+
+sys.dont_write_bytecode = True
+_SCRIPTS = str(Path(__file__).resolve().parent)
+_PLUGIN_ROOT = str(Path(__file__).resolve().parents[3])
+for _p in (_PLUGIN_ROOT, _SCRIPTS):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
 from diagnosis_report import render
 from news_context import read_payload, recent_news
+from shared.cache_reuse import build_diagnosis_cache_request, plan_cache_reuse
+from shared.data_preflight import preflight_factor_operation
+from shared.execution_status import (
+    adapt_diagnosis_result,
+    attach_execution_status,
+    new_run_id,
+)
 
 
 FACTORS = {
@@ -226,6 +241,49 @@ def rank_from_panel_dict(panel, excluded_non_a, stock, direction):
     return row
 
 
+def evaluate_holdings(project, attribution_version, manifest_sha256, strategies, holdings_catalog, stock, as_of,
+                      errors, *, issue_codes=None, requested=True):
+    from sources import CACHE_ERRORS, AttributionCache, MissingCacheData, catalog_coverage, empty_holding, holding_changes
+
+    coverage = catalog_coverage(holdings_catalog, strategies, as_of, attribution_version, manifest_sha256)
+    holdings = {}
+
+    def record_issue(key, message, code):
+        errors[key] = message
+        if issue_codes is not None:
+            issue_codes[key] = code
+
+    if attribution_version and manifest_sha256 and project is not None:
+        try:
+            cache = AttributionCache(project, attribution_version, manifest_sha256)
+        except (DataError, *CACHE_ERRORS) as exc:
+            code = "missing_manifest" if isinstance(exc, MissingCacheData) else "invalid_manifest"
+            record_issue("holdings", "归因清单或持仓缓存不可用", code)
+        else:
+            for name in strategies:
+                try:
+                    holdings[name] = holding_changes(*cache.strategy(name), stock, as_of)
+                    holdings[name]["snapshot_summary_available"] = cache.snapshot_summary_available
+                except (DataError, *CACHE_ERRORS) as exc:
+                    code = "holdings_gap" if isinstance(exc, MissingCacheData) else "invalid_input"
+                    record_issue(name, "策略权重或快照不可用", code)
+                else:
+                    if issue_codes is not None and cache.snapshot_issue:
+                        record_issue(name, "策略快照汇总缺失或未通过校验", cache.snapshot_issue)
+    elif attribution_version and manifest_sha256:
+        record_issue("holdings", "归因清单或持仓缓存不可用", "missing_manifest")
+    elif requested:
+        record_issue("holdings", "没有取得已校验的归因数据版本", "missing_manifest")
+
+    return {
+        name: {
+            **holdings.get(name, empty_holding("catalog_only" if name in coverage else "not_available")),
+            "catalog_coverage": coverage.get(name),
+        }
+        for name in strategies
+    }
+
+
 def evaluate_diagnosis_from_panels(
     stock,
     as_of,
@@ -240,10 +298,10 @@ def evaluate_diagnosis_from_panels(
     holdings_catalog=None,
     news=None,
     factor_error=None,
+    holdings_requested=True,
+    issue_codes=None,
 ):
     """Evaluate four-factor diagnosis, two-period strategy holdings, and verified news from shared panels."""
-    from sources import CACHE_ERRORS, AttributionCache, catalog_coverage, empty_holding, holding_changes
-
     selected_strategies = tuple(dict.fromkeys(strategies or STRATEGIES))
     for name in selected_strategies:
         if name not in STRATEGIES:
@@ -252,8 +310,7 @@ def evaluate_diagnosis_from_panels(
     if any(attribution_args) and not all(attribution_args):
         raise DataError("归因需同时提供版本和清单 SHA-256")
 
-    coverage = catalog_coverage(holdings_catalog, selected_strategies, as_of, *attribution_args)
-    errors, ranks, holdings = {}, {}, {}
+    errors, ranks = {}, {}
 
     if factor_error:
         errors["factors"] = factor_error
@@ -271,43 +328,26 @@ def evaluate_diagnosis_from_panels(
     else:
         errors["factors"] = "没有取得已校验的同日因子导出"
 
-    if all(attribution_args):
-        if project is None:
-            errors["holdings"] = "归因清单或持仓缓存不可用"
-        else:
-            try:
-                cache = AttributionCache(project, *attribution_args)
-                for name in selected_strategies:
-                    try:
-                        holdings[name] = holding_changes(*cache.strategy(name), stock, as_of)
-                        holdings[name]["snapshot_summary_available"] = cache.snapshot_summary_available
-                    except (DataError, *CACHE_ERRORS):
-                        errors[name] = "策略权重或快照不可用"
-            except (DataError, *CACHE_ERRORS):
-                errors["holdings"] = "归因清单或持仓缓存不可用"
-    else:
-        errors["holdings"] = "没有取得已校验的归因数据版本"
-
-    holdings = {
-        name: {
-            **holdings.get(name, empty_holding("catalog_only" if name in coverage else "not_available")),
-            "catalog_coverage": coverage.get(name),
-        }
-        for name in selected_strategies
-    }
-    res = report(stock, as_of, factor_day if ranks else None, ranks, holdings, errors, news)
+    holdings = evaluate_holdings(
+        project, *attribution_args, selected_strategies, holdings_catalog, stock, as_of, errors,
+        issue_codes=issue_codes, requested=holdings_requested,
+    )
+    res = report(stock, as_of, factor_day if ranks else None, ranks, holdings, errors, news,
+                 holdings_requested=holdings_requested)
     res["boundary_note"] = DIAGNOSIS_BOUNDARY_NOTE
     return res
 
 
-def report(stock, as_of, factor_day, ranks, holdings, errors, news=None):
+def report(stock, as_of, factor_day, ranks, holdings, errors, news=None, *, holdings_requested=True):
     verdict = decision(ranks, factor_day, as_of)
     events = recent_news(news, stock, as_of)
     any_result = any(row["rank"] is not None for row in ranks.values()) or any(
         row["current"] or row["reported_observations"] for row in holdings.values()
     )
-    complete = not errors and verdict["status"] != "insufficient_data" and all(
-        row["status"] == "compared" and not row["skipped_snapshot_dates"] for row in holdings.values()
+    complete = not errors and verdict["status"] != "insufficient_data" and (
+        not holdings_requested or all(
+            row["status"] == "compared" and not row["skipped_snapshot_dates"] for row in holdings.values()
+        )
     )
     status = "no_result"
     if any_result or events["items"]:
@@ -322,6 +362,38 @@ def report(stock, as_of, factor_day, ranks, holdings, errors, news=None):
     }
     result["report_markdown"] = render(result, FACTORS)
     return result
+
+
+def _scope_diagnosis_preflight(preflight, result):
+    """Describe executable holdings separately from a rejected factor input."""
+    if (preflight.overall_status != "blocked" or preflight.can_proceed
+            or preflight.authorization_state not in {"verified", "unknown"}
+            or "factors" not in result["errors"] or result["ranks"]
+            or not any(row["current"] or row["reported_observations"] for row in result["holdings"].values())):
+        return preflight
+
+    factor_blockers = {
+        ("required_factors", "invalid_factor_cache"),
+        ("required_factors", "missing_required_factor"),
+        ("time_coverage", "cache_time_coverage_partial"),
+    }
+    factor_gaps = {("required_factors", "missing_factor"), ("time_coverage", "date_coverage_gap")}
+    blockers = preflight.blocking_reasons
+    if (not blockers or any((issue.dimension, issue.code) not in factor_blockers for issue in blockers)
+            or any(gap.blocking and (gap.dimension, gap.gap_type) not in factor_gaps for gap in preflight.gaps)):
+        return preflight
+
+    summary = preflight.to_dict()
+    summary.update(overall_status="partial_ready", ready=True, can_proceed=True)
+    summary["available_range"].update(
+        by_method={
+            "factors": {"status": "blocked", "reason_code": blockers[0].code},
+            "holdings": {"status": "ready"},
+        },
+        executable_methods=["holdings"],
+        blocked_methods=["factors"],
+    )
+    return summary
 
 
 def main(argv=None):
@@ -342,6 +414,9 @@ def main(argv=None):
     stdin.add_argument("--context-stdin", action="store_true", help="read holdings_catalog and host-verified news as UTF-8 JSON")
     args = parser.parse_args(argv)
     result, code = {}, 2
+    run_id = None
+    cache_reuse = None
+    preflight_obj = None
     try:
         stock = normalize_code(args.stock)
         today = shanghai_today()
@@ -369,15 +444,42 @@ def main(argv=None):
         strategies = tuple(dict.fromkeys(args.strategy or STRATEGIES))
         coverage = catalog_coverage(context.get("holdings_catalog"), strategies, as_of, *attribution_args)
         errors, ranks, holdings = {}, {}, {}
+        diag_cache_plan = None
         if all(factor_args):
             try:
+                diag_req = build_diagnosis_cache_request(
+                    args.project,
+                    day=factor_day.isoformat(),
+                    target_stock=stock,
+                    expected_job_id=args.factor_job,
+                    expected_sha256=args.factor_sha256,
+                )
+                diag_cache_plan = plan_cache_reuse(diag_req, verify_sha256=True)
+                cache_reuse = diag_cache_plan.to_execution_status_summary()
+            except Exception:
+                cache_reuse = None
+            try:
                 ranks = factor_ranks(factor_archive(args.project, *factor_args), stock, factor_day)
+                if cache_reuse is not None:
+                    cache_reuse["reused"] = True
+                    cache_reuse["verified_sha256"] = True
+                    cache_reuse["content_verified"] = True
+                    cache_reuse["fast_scan_only"] = False
             except DataError as exc:
                 errors["factors"] = str(exc)
+                if cache_reuse is not None:
+                    cache_reuse["reused"] = False
+                    if cache_reuse.get("decision") == "hit":
+                        cache_reuse["decision"] = "rejected"
             except CACHE_ERRORS:
                 errors["factors"] = "因子导出缓存或校验不可用"
+                if cache_reuse is not None:
+                    cache_reuse["reused"] = False
+                    if cache_reuse.get("decision") == "hit":
+                        cache_reuse["decision"] = "rejected"
         else:
             errors["factors"] = "没有取得已校验的同日因子导出"
+        holdings_reused = False
         if all(attribution_args):
             try:
                 cache = AttributionCache(args.project, *attribution_args)
@@ -385,12 +487,37 @@ def main(argv=None):
                     try:
                         holdings[name] = holding_changes(*cache.strategy(name), stock, as_of)
                         holdings[name]["snapshot_summary_available"] = cache.snapshot_summary_available
+                        holdings_reused = True
                     except (DataError, *CACHE_ERRORS):
                         errors[name] = "策略权重或快照不可用"
             except (DataError, *CACHE_ERRORS):
                 errors["holdings"] = "归因清单或持仓缓存不可用"
         else:
             errors["holdings"] = "没有取得已校验的归因数据版本"
+        if holdings_reused:
+            if cache_reuse is None:
+                cache_reuse = {
+                    "schema_version": "xyquant-rc15-cache-v1",
+                    "decision": "hit",
+                    "reused": True,
+                    "verified_sha256": True,
+                    "content_verified": True,
+                    "fast_scan_only": False,
+                    "hits": [],
+                    "misses": [],
+                    "warnings": [],
+                }
+            cache_reuse.setdefault("hits", []).append({
+                "cache_kind": "holdings_cache",
+                "resource": f"attribution-holdings:{args.attribution_version}",
+                "fingerprint": args.manifest_sha256,
+                "data_version": args.attribution_version,
+                "scope_verified": True,
+                "reused": True,
+            })
+            if cache_reuse.get("misses") and cache_reuse.get("hits"):
+                cache_reuse["decision"] = "partial_hit"
+                cache_reuse["reused"] = True
         holdings = {
             name: {**holdings.get(name, empty_holding("catalog_only" if name in coverage else "not_available")),
                    "catalog_coverage": coverage.get(name)}
@@ -398,8 +525,28 @@ def main(argv=None):
         }
         result = report(stock, as_of, factor_day if ranks else None, ranks, holdings, errors, context.get("news"))
         code = 2 if result["status"] == "no_result" else 0
+        pf_cache = diag_cache_plan.to_preflight_summary() if diag_cache_plan is not None else cache_reuse
+        day_iso = factor_day.isoformat() if factor_day else as_of.isoformat()
+        preflight_obj = preflight_factor_operation(
+            "diagnosis",
+            project=args.project,
+            start=day_iso,
+            end=day_iso,
+            as_of=as_of.isoformat(),
+            required_factors=list(FACTORS.keys()) if all(factor_args) else None,
+            cache_reuse=pf_cache,
+        )
+        preflight_obj = _scope_diagnosis_preflight(preflight_obj, result)
     except DataError as exc:
         result = {"status": "error", "message": str(exc)}
+    exec_status = adapt_diagnosis_result(
+        result,
+        exit_code=code,
+        run_id=run_id,
+        preflight=preflight_obj,
+        cache_reuse=cache_reuse,
+    )
+    result = attach_execution_status(result, exec_status)
     print(json.dumps(result, ensure_ascii=False, allow_nan=False))
     return code
 

@@ -1,0 +1,43 @@
+{
+  "target_horizon": 5,
+  "universe": "all_a",
+  "neutralization_mode": "raw",
+  "obs_freq": "weekly",
+  "rebalance_freq": "weekly",
+  "execution_mode": "next_close_to_close",
+  "quantile_groups": 5,
+  "min_stocks": 20,
+  "weighting_scheme": "icir",
+  "standardize_method": "rank_zscore",
+  "min_factor_availability": 0.5,
+  "candidate_factors": ["ROE_TTM", "EP_TTM", "MOM_20D", "VOL_60D"],
+  "factor_categories": {
+    "ROE_TTM": "quality",
+    "EP_TTM": "value",
+    "MOM_20D": "momentum",
+    "VOL_60D": "volatility"
+  },
+  "baseline_factors": ["EP_TTM"],
+  "split": {
+    "train_start": "2024-01-02",
+    "train_end": "2024-12-31",
+    "test_start": "2025-01-10",
+    "test_end": "2025-06-30",
+    "embargo_days": 5
+  },
+  "criteria": {
+    "allowed_categories": ["quality", "value", "momentum"],
+    "max_per_category": 2,
+    "min_valid_periods": 12,
+    "min_coverage": 0.5,
+    "min_abs_rank_ic": 0.01,
+    "min_rank_icir": 0.1,
+    "min_positive_ratio": 0.5,
+    "require_complete_portfolio": true,
+    "max_cs_corr": 0.7,
+    "max_ret_corr": 0.7,
+    "enable_incremental_test": true,
+    "min_incremental_ic": 0.005,
+    "max_selected": 3
+  }
+}

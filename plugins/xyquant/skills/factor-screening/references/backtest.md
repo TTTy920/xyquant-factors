@@ -30,23 +30,26 @@ python "$skill/scripts/backtest.py" --rules "$project/rules.json" --config "$pro
 
 market 的买卖布尔值用 0/1，按该日指定成交价型的可交易状态提供，开盘或 VWAP 需相同复权基准并声明各自真实交易价格。平均价只有经核验是成交额除以成交量并对齐相同成交区间和复权基准时才可标 VWAP。缺成交价、持仓估值价或交易标记会拒绝运行；被明确标为不可成交的订单保留现金或原持仓。可选 buy_reason、sell_reason 会写入受限委托记录。可选 delisted 用 0/1 指出已确认的退市，持仓股缺结算即逐股逐日拒绝发布结果。可验证的退市结算使用每复权份额结算价，允许明确为 0；同日买卖状态均为 0。未确认退市且持仓估值缺失时按缺价拒绝，不猜测结算或补零。
 
-对于有提供真实可得时间的授权因子，先运行 backtest_mcp_cache.py plan 导出全截面请求。计划生成 UUID，因子按单因子批量导出，日期额度由账号确定，网络重试复用同一 UUID。就绪后由已授权宿主按 [RankIC 历史因子接收链](../../factor-rankic/SKILL.md) 保存单因子包。向 backtest_mcp_cache.py import 提供 --project、--jobs、--availability、--out、--version。jobs 每项给 job、sha256、factor、start、end，availability CSV 是供应方核验过的 date,factor,observation_date,available_at 映射，date 表示要使用该观测的信号日。工具返回文件 SHA-256 和授权范围，可交给 factors 清单项。观测标签不直接转换为可得时间。
+对于有提供真实可得时间的授权因子，先运行 backtest_mcp_cache.py plan 导出全截面请求。计划生成 UUID，因子按单因子批量导出，日期额度由账号确定，网络重试复用同一 UUID。就绪后由已授权宿主按 [RankIC 历史因子接收链](../../factor-research/references/usage.md) 保存单因子包。向 backtest_mcp_cache.py import 提供 --project、--jobs、--availability、--out、--version。jobs 每项给 job、sha256、factor、start、end，availability CSV 是供应方核验过的 date,factor,observation_date,available_at 映射，date 表示要使用该观测的信号日。工具返回文件 SHA-256 和授权范围，可交给 factors 清单项。观测标签不直接转换为可得时间。
 
 ### 明确选择历史观察模拟
 
 该路径使用账户授权的历史因子及指数快照标签，因子严格取信号前一交易日的观测标签，指数使用严格早于信号日的最近实际快照标签。财报历史修订、发布时间、月内调整与正式生效均未知。只模拟按复权收盘交易，默认次日收盘，交易细节由正价格和历史在市做代理，无法确认停牌、涨跌停及退市结算。通过对话明确选择该模式后才执行。
 
-1. 从授权宿主按上述计划批量申请历史观测，可按因子或按不重叠日期段拆分。host 用 factor-download 保存原始导出 ZIP 或 Parquet。从就绪回执自动提取 id、status、origin、bytes、sha256、selection 及可用的 source_versions 到 {"jobs":[...]}。原始 get_export 的票据和下载 URL 只经非回显交接，禁止写入清单。所有历史观测导出省略客户代码过滤；自选规则本地交集。
-2. 指数池查询 query_index_allocation_data 的 indices、index_dates、constituents。固定版本并完整翻页，constituents 页可按 date 分组或按区间连续分页。保存对象键 indices、index_dates、constituents；需含起始形成日之前的快照。规则行业用 off 或 auto，指定长期行业需走严格时点路径。
-3. 只有 MCP 的项目使用 query_rankic_data 的 dataset=catalog 固定版本，再以 dataset=bundle 和新 UUID request_id 请求三份市场数据，按 job_id 轮询。就绪业务对象经可信宿主非回显 stdin 传给 `python "$skill/scripts/backtest_market_bundle.py" save --project "$project"`。同机支持 [单次回环交接](../../stock-research/references/host-transfer.md)，使用 backtest_market_bundle.py receive、--job 和 --project，不带 --kind。收到本地 ready 后，使用回执的 market_project。程序固定校验授权任务、ZIP 摘要与三张独立数据清单，不需要客户预制 PIT 文件。持有已授权、已核验的扁平市场目录时，也可用其项目根作为 market_project。若账户仅能查目录却无文件导出权限，说明缺失项，停止输出净值。
+1. **历史观察因子（通用因子通道，无 Range 断点）**：已有健康本地因子缓存（可用 `factor-download/scripts/download.py status` 复核）时直接复用，不重复导出。缺缓存时由授权宿主按上述计划批量申请历史观测，可按因子或按不重叠日期段拆分，经 `factor-download/scripts/download.py` 保存原始导出 ZIP 或 Parquet（`grant_expired` 时宿主用 `get_export(job_id=..., include_download=true)` 仅刷新原任务票据，仅任务过期才以新 UUID 重建；403 停止）。从就绪回执自动提取 `id`、`status`、`origin`、`bytes`、`sha256`、`selection` 及可用的 `source_versions` 到 `{"jobs":[...]}`。原始 `get_export` 的票据和下载 URL 只经非回显交接，禁止写入清单、日志或对话。所有历史观测导出省略客户代码过滤；自选规则本地交集。
+2. **指数池快照**：查询 `query_index_allocation_data` 的 `indices`、`index_dates`、`constituents`。固定版本并完整翻页，`constituents` 页可按 `date` 分组或按区间连续分页。保存对象键 `indices`、`index_dates`、`constituents`；需含起始形成日之前的快照。规则行业用 `off` 或 `auto`，指定长期行业需走严格时点路径。
+3. **三表市场包（分段续传通道；已有合规本地三表或已核验 `market_project` 时无需下载）**：只有 MCP 的项目且尚无已核验市场目录时，由**宿主**调用 `query_rankic_data(dataset="catalog")` 固定版本，再以 `dataset="bundle"`、目录版本和新 UUID `request_id` 请求三份市场数据（提交响应丢失时复用原 `request_id` 查询，避免重复导出），仅传 `job_id` 轮询至 `ready`。宿主将完整 `ready` 业务对象经非回显 stdin 传给 `python "$skill/scripts/backtest_market_bundle.py" save --project "$project"`（可加 `--job <任务ID>` 绑定）；同机 OpenCode 支持 [单次回环交接](../../stock-research/references/host-transfer.md)，使用 `backtest_market_bundle.py receive --job <任务ID> --project "$project"`（不带 `--kind`）。**CLI** 校验授权任务、下载并校验 ZIP 摘要与三张独立数据清单后安装到 `xyquant-data/mcp-cache/backtest-market/<任务ID>/market-project`，返回 `ready` 与 `market_project`；不需要客户预制 PIT 文件。持有已授权、已核验的扁平市场目录或此前已返回的 `market_project` 时可直接复用，无需重复导出。若账户仅能查目录却无文件导出权限，说明缺失项，停止输出净值。
+   - **健康缓存与断流重试**：同一任务重跑有效 `ready` 时，CLI 复核 `market-receipt.json` 与三表清单一致后零 GET 返回 `ready`；缓存冲突则报错拒绝。分段默认 16 MiB，环境变量 `XYQUANT_RANGE_MIB` 可调为 1–256 的整数。单次运行内遇断流或 408/429/5xx 最多自动重试 3 次，从已提交完整分段续传；耗尽后截去未提交尾部、保留已提交前缀并返回 `code="network_error"`（退出码 2）。宿主在票据仍有效时直接用原项目与原命令重试，不重新导出。
+   - **同任务刷新票据与快照过期重建**：下载返回 `code="grant_expired"`（票据到期或 HTTP 401/410）时，**不重新发起导出**；已授权宿主用 `query_rankic_data` 只传原 `job_id` 重新查询一次获取新票据。仅当查询返回任务或快照确已过期（如 410/404 `expired`）时，才重查目录并按原版本（或目录最新有效版本）与数据集用**新 UUID `request_id`** 申请同一包。核对版本、快照标识、清单摘要、对象标识、字节数和整包 SHA-256 后，通过原非回显通道在同一项目重跑原命令（新任务需更新 `--job`；新快照即便 `data_version` 未变也可能变包，CLI 绝不跨对象拼接）。
+   - **旧版断点、回退与停止边界**：同对象有效断点可继续续传；对象身份改变或损坏的前缀由 CLI 丢弃后从 0 重取；服务端忽略 Range、强 `If-Range` 失配返回 200，或返回合法 `416`（`bytes */<total>`）时，CLI 自动清旧标记并回退从 0 完整接收 200。收到 `code="permission_denied"`（403）或撤权时立即停止。宿主无法续权或再次到期时保留项目和任务编号，提示用户恢复原 MCP 授权连接后重试，禁止索要、打印或记录凭据。CLI 不自行续 OAuth。
 
 ```powershell
 python "$skill/scripts/backtest.py" --rules "$project/rules.json" --config "$project/config.json" --observation-project "$project" --market-project "$marketProject" --factor-receipts "$project/receipts.json" --snapshots "$project/snapshots.json" --out "$project/result"
 ```
 
-全 A、自选池省略 --snapshots。缺所选基准净值时仍可查组合绝对账本，基准净值和相对指标全部留空。
+全 A、自选池省略 `--snapshots`。缺所选基准净值时仍可查组合绝对账本，基准净值和相对指标全部留空。`backtest.py` 本身纯离线运行，不直接发起网络下载。
 
-断流会显示实际收到的字节数及收到部分的摘要；完整响应摘要不符时显示实际摘要。失败阶段不安装新数据，完整旧缓存可继续原样重放。保留原任务编号，重新获取就绪任务的下载授权并交给接收器。中断或校验失败的文件和临时票据不会进入项目缓存。
+失败阶段（如 `network_error`、`grant_expired`、`checksum_mismatch`、`market_bundle_invalid`）不会安装或发布新市场目录，完整旧缓存可继续原样重放；未通过校验的临时文件和下载票据不会进入最终缓存或报告。
 
 ## 调仓定义与交付
 

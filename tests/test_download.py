@@ -59,6 +59,28 @@ class DownloadTest(unittest.TestCase):
     def save(self):
         return dl.save(self.project, self.job)
 
+    def test_verified_legacy_download_is_reused_without_network(self):
+        folder = Path(self.project, "downloads", "factors", JID)
+        folder.mkdir(parents=True)
+        old = folder / self.job["filename"]
+        old.write_bytes(DATA)
+        state = dict(job_id=JID, status="ready", total=len(DATA), bytes=len(DATA),
+                     sha256=DIGEST, path=str(old))
+        marker = folder / ".xyquant-state.json"
+        marker.write_text(json.dumps(state), encoding="utf-8")
+        self.assertEqual(dl.status(self.project, JID)["path"], str(old))
+        old.write_bytes(b"changed")
+        self.assertIsNone(dl.legacy_ready(self.project, JID))
+        old.write_bytes(DATA)
+        marker.write_text(json.dumps(dict(state, path=str(old.parent.parent / old.name))), encoding="utf-8")
+        self.assertIsNone(dl.legacy_ready(self.project, JID))
+        marker.write_text(json.dumps(state), encoding="utf-8")
+        new = Path(self.save()["path"])
+        self.assertNotEqual(new, old)
+        self.assertEqual(new.read_bytes(), DATA)
+        self.assertEqual(old.read_bytes(), DATA)
+        self.assertFalse(self.server.requests)
+
     def test_parallel_saves_reuse_one_verified_file_and_do_not_persist_ticket(self):
         with concurrent.futures.ThreadPoolExecutor(2) as pool:
             results = list(pool.map(lambda _: self.save(), range(2)))
@@ -83,7 +105,7 @@ class DownloadTest(unittest.TestCase):
         self.assertEqual(raised.exception.code, "checksum_mismatch")
         self.assertEqual(len(self.server.requests), 3)
         self.assertEqual(dl.status(self.project, JID)["status"], "failed")
-        folder = Path(self.project, "downloads", "factors", JID)
+        folder = Path(self.project, "xyquant-data", "mcp-cache", "factors", JID)
         self.assertFalse((folder / self.job["filename"]).exists())
         self.assertFalse((folder / ".xyquant.partial").exists())
         self.server.replies = [(200, DATA)]

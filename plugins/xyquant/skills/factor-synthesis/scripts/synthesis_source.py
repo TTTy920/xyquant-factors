@@ -13,10 +13,10 @@ import pyarrow.parquet as pq
 from synthesis_core import SynthesisError, factor_ids, is_a_share, iso_date, normalize_code, stock_pool
 
 
-helpers = str(Path(__file__).resolve().parents[3] / "shared")
+helpers = str(Path(__file__).resolve().parents[2] / "factor-download/scripts")
 sys.path.insert(0, helpers)
 try:
-    import xyquant_download as download
+    import download
     from mcp_receive import MAX_JOB_BYTES, receive_job
 finally:
     sys.path.remove(helpers)
@@ -85,7 +85,7 @@ def panel_rows(file, day, pool):
             or not (pa.types.is_string(code) or pa.types.is_large_string(code))
             or not (pa.types.is_floating(value) or pa.types.is_integer(value))):
         raise SynthesisError("因子文件的日期、代码或数值类型无效")
-    table = parquet.read(use_threads=False)
+    table = parquet.read()
     seen, values, excluded = set(), {}, 0
     for stamp, raw, alpha in zip(table["date"].to_pylist(), table["stock_cd"].to_pylist(), table["alpha"].to_pylist()):
         if isinstance(stamp, datetime):

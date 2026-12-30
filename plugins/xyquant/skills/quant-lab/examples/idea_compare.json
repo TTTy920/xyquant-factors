@@ -1,0 +1,39 @@
+{
+  "mode": "compare",
+  "idea_id": "demo-compare",
+  "title": "合成样例：条件 A 与条件 B 同池对比（含行业市值匹配）",
+  "as_of": "2024-06-26",
+  "start": "2024-06-24",
+  "end": "2024-06-25",
+  "frequency": "daily",
+  "horizons": [1],
+  "conditions": {
+    "A": {
+      "factor": "DEMO_SIGNAL",
+      "op": "ge",
+      "threshold": 1
+    },
+    "B": {
+      "factor": "QUALITY_SCORE",
+      "op": "ge",
+      "threshold": 0.6
+    }
+  },
+  "matching": {
+    "cap_factor": "FLOAT_CAP",
+    "max_cap_ratio": 1.5,
+    "max_age_days": 0
+  },
+  "dedup": {
+    "enabled": true,
+    "modes": ["edge", "non_overlap"],
+    "cooldown_sessions": 0
+  },
+  "sources": {
+    "calendar": "calendar.csv",
+    "prices": "prices.csv",
+    "factors": "idea_factors.csv",
+    "industries": "idea_industries.csv",
+    "universe": {"listed": true}
+  }
+}

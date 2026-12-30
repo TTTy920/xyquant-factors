@@ -6,11 +6,19 @@ import json
 import os
 from pathlib import Path
 import sys
+import time
 import uuid
+
+sys.dont_write_bytecode = True
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if sys.path[:1] != [_SCRIPTS_DIR]:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
 import numpy as np
 import pandas as pd
 import barra
 import brinson
+import rc15_bridge
 from report import build_report
 from data_store import Store, DataError, require, FREQUENCIES
 
@@ -45,7 +53,13 @@ def safe_frame(frame):
     return frame.apply(lambda s:s.map(safe))
 
 
-def execute(args):
+def execute(args, *, context=None):
+    ctx = context if isinstance(context, dict) else {}
+    started_at_ns = time.time_ns()
+    run_id = rc15_bridge.make_run_id("attr")
+    ctx["started_at_ns"] = started_at_ns
+    ctx["run_id"] = run_id
+
     frequency = FREQUENCIES.get(args.frequency)
     require(frequency is not None, "频率仅支持日、周、月")
     try:
@@ -54,7 +68,26 @@ def execute(args):
         raise DataError("日期格式需为 YYYY-MM-DD") from e
     require(start<=end,"起始日期晚于结束日期")
     methods = ["barra","brinson"] if args.method=="both" else [args.method]
-    s = Store(args.data_root, flat_project=getattr(args,"flat_project",None))
+    flat_project = getattr(args, "flat_project", None)
+    preflight_raw = rc15_bridge.run_attribution_preflight(
+        project=flat_project,
+        data_root=args.data_root,
+        portfolio=args.portfolio,
+        benchmark=args.benchmark,
+        start=args.start,
+        end=args.end,
+        frequency=frequency,
+        method=args.method,
+    )
+    planned_cache = rc15_bridge.inspect_planned_cache_reuse(
+        flat_project=flat_project,
+        data_root=args.data_root,
+        method=args.method,
+    )
+    ctx["preflight"] = preflight_raw
+    ctx["planned_cache_reuse"] = planned_cache
+
+    s = Store(args.data_root, flat_project=flat_project)
     s.prepare(args.portfolio,args.benchmark,start,end,frequency,barra="barra" in methods,brinson="brinson" in methods)
     errors = s.method_errors.copy()
     details={m:[] for m in methods}
@@ -141,21 +174,43 @@ def execute(args):
     tables["权重诊断"]=pd.DataFrame(weight_diagnostics)
     # Calendar boundaries use actual trading days, including holiday-shortened periods.
     used=[d for d in s.calendar if s.periods[0][0]<d<=s.periods[-1][1]]
-    metadata={"status":"partial_success" if errors else "success","portfolio":s.portfolio,"benchmark":s.benchmark,
+    effective_first_date = str(used[0].date())
+    effective_end_date = str(s.periods[-1][1].date())
+    actual_cache_reuse = rc15_bridge.build_actual_cache_reuse(
+        store=s,
+        requested_method=args.method,
+        successful_methods=successful,
+        method_errors=errors,
+        effective_start=effective_first_date,
+        effective_end=effective_end_date,
+    )
+    sanitized_preflight = rc15_bridge.sanitize_preflight_for_metadata(preflight_raw)
+    auth_state = (
+        sanitized_preflight.get("authorization_state")
+        if isinstance(sanitized_preflight, dict) and sanitized_preflight.get("authorization_state")
+        else actual_cache_reuse.get("authorization_state", "unknown")
+    )
+    metadata={"status":"partial_success" if errors else "success","run_id":run_id,"portfolio":s.portfolio,"benchmark":s.benchmark,
               "requested_method":args.method,"successful_methods":successful,"method_errors":errors,"frequency":frequency,
               "requested_start":args.start,"requested_end":args.end,"effective_start_snapshot":str(s.periods[0][0].date()),
-              "effective_first_trading_date":str(used[0].date()),"effective_end":str(s.periods[-1][1].date()),"period_count":len(periods),
+              "effective_first_trading_date":effective_first_date,"effective_end":effective_end_date,"period_count":len(periods),
               "portfolio_compound_return":pr,"benchmark_compound_return":br,"compound_return_difference":pr-br,
               "linking_method":LINK,"linked":linked,"returns":"daily simple returns compounded, missing values propagate",
               "industry":"monthly classifications forward-filled per stock to period start; never backward-filled",
               "scope":"normalized long-only equity sleeve, beginning-period static holdings, excluding cash/trading/fees",
-              "regression":params,"source_files":list(s.sources.values()),"created_at":datetime.now(timezone.utc).isoformat()}
+              "regression":params,"source_files":list(s.sources.values()),"created_at":datetime.now(timezone.utc).isoformat(),
+              "authorization_state":auth_state,"preflight":sanitized_preflight,"cache_reuse":actual_cache_reuse}
     if s.flat_project is not None:
         metadata["foundation_datasets"] = s.foundation
         metadata["barra_sample_policy"] = "full_market_valid_start_exposures_and_cap" if "barra" in methods else None
     summary=["# 组合收益归因", "",f"组合：{s.portfolio}；基准：{s.benchmark}；频率：{frequency}。",
-             f"有效交易期间：{used[0].date()} 至 {used[-1].date()}，共{len(periods)}期；期初快照：{s.periods[0][0].date()}。", "",
-             f"组合重建累计收益{pr*100:.3f}%，基准{br*100:.3f}%，两者相差{(pr-br)*100:+.3f}个百分点。"]
+             f"有效交易期间：{used[0].date()} 至 {used[-1].date()}，共{len(periods)}期；期初快照：{s.periods[0][0].date()}。"]
+    if errors:
+        summary.append(
+            f"执行状态：partial_success（仅完成：{'、'.join(successful)}；"
+            f"未完成：{'、'.join(errors.keys())}，禁止补零或自动缩期）。"
+        )
+    summary += ["", f"组合重建累计收益{pr*100:.3f}%，基准{br*100:.3f}%，两者相差{(pr-br)*100:+.3f}个百分点。"]
     if "brinson" in successful:
         c=tables["Brinson累计贡献"]
         summary.append(f"Brinson：配置贡献{c.allocation.sum()*100:+.3f}个百分点；选股（含交互）贡献{c.selection_including_interaction.sum()*100:+.3f}个百分点。")
@@ -195,11 +250,49 @@ def execute(args):
         (out/"summary.md").write_text("\n\n".join(summary)+"\n",encoding="utf-8")
         (out/"report.md").write_text(build_report(tables,metadata),encoding="utf-8")
         (out/"metadata.json").write_text(json.dumps(metadata,ensure_ascii=False,indent=2,allow_nan=False),encoding="utf-8")
+        files_map = {p.name: str(p) for p in sorted(out.iterdir())}
+        resolved_out_root = Path(args.output_root).resolve()
+        containment_root = (
+            Path(s.flat_project).resolve()
+            if s.flat_project is not None and out.is_relative_to(Path(s.flat_project).resolve())
+            else resolved_out_root
+        )
+        art = rc15_bridge.verify_attribution_outputs(
+            out,
+            files_map=files_map,
+            started_at_ns=started_at_ns,
+            run_id=run_id,
+            requested_method=args.method,
+            successful_methods=successful,
+            project_root=containment_root,
+        )
+        if art is not None and not art.verified:
+            raise DataError(
+                "输出产物完整性校验失败",
+                artifact_status=art.status,
+                artifact_issues=list(art.issues),
+            )
     except Exception:
         (out/"FAILED.txt").write_text("产物写入失败，不能作为成功结果交付。",encoding="utf-8")
         raise
-    return {"status":metadata["status"],"output_dir":str(out),"successful_methods":successful,"method_errors":errors,
-            "files":{p.name:str(p) for p in sorted(out.iterdir())}}
+    reply = {
+        "status": metadata["status"],
+        "output_dir": str(out),
+        "successful_methods": successful,
+        "method_errors": errors,
+        "files": files_map,
+    }
+    return rc15_bridge.evaluate_attribution_run(
+        reply,
+        requested_method=args.method,
+        exit_code=0,
+        output_dir=out,
+        started_at_ns=started_at_ns,
+        run_id=run_id,
+        preflight=preflight_raw,
+        cache_reuse=actual_cache_reuse,
+        project_root=containment_root,
+    )
 
 
 def main():
@@ -218,6 +311,12 @@ def main():
             p.add_argument("--output-root",default=os.environ.get("ATTRIBUTION_OUTPUT_ROOT",str(Path.cwd().joinpath(DATA_DIR, *ATTRIBUTION_RESULTS))))
     args=parser.parse_args()
     args.flat_project = None if args.legacy_replay else args.flat_project or Path.cwd()
+    return run_command(args)
+
+
+def run_command(args, *, input_source=None):
+    """Run parsed arguments with the same CLI output and error handling."""
+    ctx = {}
     try:
         if args.command=="inventory":
             s=Store(args.data_root,flat_project=args.flat_project)
@@ -225,14 +324,36 @@ def main():
             if s.flat_project is not None:
                 result["catalog"] = {key: s.catalog[key] for key in ("portfolios", "benchmarks", "snapshots")}
                 result["foundation_datasets"] = s.foundation
+            result = rc15_bridge.evaluate_attribution_inventory(
+                result,
+                flat_project=s.flat_project,
+                data_root=s.root,
+                exit_code=0,
+            )
         else:
-            result=execute(args)
+            result=execute(args, context=ctx)
+            if input_source is not None:
+                result["input_source"] = input_source
         print(json.dumps(result,ensure_ascii=False,indent=2,allow_nan=False))
         return 0
     except (DataError,OSError,ValueError,KeyError,ImportError,TypeError) as e:
-        print(json.dumps({"status":"error","message":str(e),"details":getattr(e,"details",{})},ensure_ascii=False),file=sys.stderr)
+        err_payload = rc15_bridge.evaluate_attribution_error(
+            message=str(e),
+            details=getattr(e, "details", {}),
+            requested_method=getattr(args, "method", None),
+            operation=args.command,
+            exit_code=2,
+            preflight=ctx.get("preflight"),
+            cache_reuse=ctx.get("planned_cache_reuse"),
+            run_id=ctx.get("run_id"),
+        )
+        print(json.dumps(err_payload,ensure_ascii=False,allow_nan=False),file=sys.stderr)
         return 2
 
 
 if __name__=="__main__":
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8")
     sys.exit(main())

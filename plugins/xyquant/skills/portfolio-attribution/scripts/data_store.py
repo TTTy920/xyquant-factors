@@ -55,14 +55,17 @@ def schedule(calendar, start, end, frequency):
 
 class Store:
     def __init__(self, root, *, flat_project=None, holdings_only=False):
-        self.root = Path(root).resolve()
         self.sources = {}
-        p = self.path("catalog.json")
-        self.catalog = json.loads(p.read_text(encoding="utf-8-sig"))
-        require(self.catalog.get("schema_version") == 1, "不支持的数据清单版本")
-        self.sources[str(p)] = fingerprint(p)
         self.flat_project = flat_project
         self.foundation = {}
+        if root is None:
+            require(flat_project is not None and not holdings_only, "无持仓模式需要提供基础数据项目")
+        else:
+            self.root = Path(root).resolve()
+            p = self.path("catalog.json")
+            self.catalog = json.loads(p.read_text(encoding="utf-8-sig"))
+            require(self.catalog.get("schema_version") == 1, "不支持的数据清单版本")
+            self.sources[str(p)] = fingerprint(p)
         if not holdings_only:
             calendar = (self.read_flat(self.dataset("trading-calendar"))
                         if flat_project is not None else self.read(self.catalog["calendar"]))
@@ -133,14 +136,7 @@ class Store:
                 "组合没有该频率的真实持仓", name=name, available=spec.get("frequencies"))
         return name, spec
 
-    def prepare(self, portfolio, benchmark, start, end, frequency, barra=False, brinson=False):
-        self.periods = schedule(self.calendar, start, end, frequency)
-        require(self.periods, "没有可分析的周期")
-        self.portfolio, ps = self.resolve("portfolios", portfolio, frequency)
-        self.benchmark, bs = self.resolve("benchmarks", benchmark, frequency)
-        low, high = self.periods[0][0], self.periods[-1][1]
-        self.snapshots = self.read(self.catalog["snapshots"], low, high)
-        self.holdings = {"portfolio": self.read(ps["path"], low, high), "benchmark": self.read(bs["path"], low, high)}
+    def load_market(self, low, high, barra):
         market_columns = ["return", "float_cap"] if barra else ["return"]
         if self.flat_project is not None:
             self.market = self.flat_panel(self.dataset("attribution-market"), low, high, market_columns)
@@ -150,6 +146,16 @@ class Store:
                 "日收益面板缺少交易日")
         self.daily_returns = self.market.pivot(index="date", columns="stock_code", values="return").astype(float)
         require(not np.isinf(self.daily_returns.to_numpy()).any() and not (self.daily_returns < -1).any().any(), "日收益数值无效")
+
+    def prepare(self, portfolio, benchmark, start, end, frequency, barra=False, brinson=False):
+        self.periods = schedule(self.calendar, start, end, frequency)
+        require(self.periods, "没有可分析的周期")
+        self.portfolio, ps = self.resolve("portfolios", portfolio, frequency)
+        self.benchmark, bs = self.resolve("benchmarks", benchmark, frequency)
+        low, high = self.periods[0][0], self.periods[-1][1]
+        self.snapshots = self.read(self.catalog["snapshots"], low, high)
+        self.holdings = {"portfolio": self.read(ps["path"], low, high), "benchmark": self.read(bs["path"], low, high)}
+        self.load_market(low, high, barra)
         self.method_errors = {}
         if barra:
             try:

@@ -22,9 +22,13 @@ WEIGHTS_COLUMNS = ("date", "stock_code", "weight")
 SNAPSHOT_COLUMNS = ("date", "kind", "name", "valid", "total", "cash")
 
 
+class MissingCacheData(DataError):
+    """A required local cache file or directory is absent."""
+
+
 def local_bytes(path, limit, size=None, digest=None):
     if not factor_download.regular(path):
-        raise DataError("缓存数据文件不存在")
+        raise MissingCacheData("缓存数据文件不存在")
     if size is not None and path.stat().st_size != size:
         raise DataError("缓存文件大小不匹配")
     with path.open("rb") as stream:
@@ -40,10 +44,19 @@ def factor_archive(project, job, digest, day):
         raise DataError("因子 SHA-256 无效")
     # Check before the general-purpose status helper (which can hash large exports).
     folder = factor_download.job_folder(project, job, False)
-    scope = json.loads(local_bytes(folder / ".xyquant-diagnosis-scope.json", 4096))
+    scope_path = folder / ".xyquant-diagnosis-scope.json"
+    state_path = folder / ".xyquant-state.json"
+    if not factor_download.regular(scope_path):
+        if factor_download.regular(state_path):
+            raise DataError(
+                "本地缓存存在但缺少同日四因子无代码筛选范围标记（.xyquant-diagnosis-scope.json）；"
+                "多日或固定名单缓存不可直接复用于全市场个股诊断，请使用同日无代码筛选四因子导出"
+            )
+        raise MissingCacheData("缓存数据文件不存在")
+    scope = json.loads(local_bytes(scope_path, 4096))
     if scope != {"job_id": job, "sha256": digest, "date": day, "scope": "authorized_no_code_filter"}:
         raise DataError("因子导出没有已核对的同日、无代码筛选范围")
-    state = json.loads(local_bytes(folder / ".xyquant-state.json", 4096))
+    state = json.loads(local_bytes(state_path, 4096))
     if (state.get("status") != "ready" or state.get("job_id") != job or state.get("sha256") != digest
             or type(state.get("total")) is not int or not 0 < state["total"] <= MAX_FACTOR_BYTES):
         raise DataError("因子缓存未就绪或与 MCP 任务不匹配")
@@ -59,7 +72,7 @@ class AttributionCache:
         # Check every project/cache path component before reading.
         for parent in (*reversed(self.root.parents), self.root):
             if not factor_download.regular(parent, directory=True):
-                raise DataError("归因缓存数据根不存在")
+                raise MissingCacheData("归因缓存数据根不存在")
         content = local_bytes(self.root / "original-data.json", 1024 * 1024)
         manifest = attribution_download.manifest_value(content, version, manifest_digest)
         expiry = manifest.get("expires_at")
@@ -72,11 +85,13 @@ class AttributionCache:
         try:
             snapshots = self.parquet(self.catalog["snapshots"], SNAPSHOT_COLUMNS)
             self.snapshot_summary_available = True
-        except CACHE_ERRORS:
+            self.snapshot_issue = None
+        except CACHE_ERRORS as exc:
             # Independently verified positive weights can still be shown as records,
             # never as a complete holding state or a comparison.
             snapshots = []
             self.snapshot_summary_available = False
+            self.snapshot_issue = "holdings_gap" if isinstance(exc, MissingCacheData) else "invalid_input"
         self.snapshots = defaultdict(list)
         for row in snapshots:
             if row["kind"] == "portfolio":
@@ -91,16 +106,19 @@ class AttributionCache:
         for part in relative.parts[:-1]:
             path = path / part
             if not factor_download.regular(path, directory=True):
-                raise DataError("归因缓存缺少数据目录")
+                raise MissingCacheData("归因缓存缺少数据目录")
         return local_bytes(path / relative.name, MAX_HOLDINGS_FILE_BYTES, spec["bytes"], spec["sha256"])
 
     def parquet(self, name, columns):
         if not name.endswith(".parquet"):
             raise DataError("归因权重只接受清单中的 Parquet")
-        return pq.ParquetFile(BytesIO(self.read(name))).read(columns=list(columns), use_threads=False).to_pylist()
+        return pq.read_table(BytesIO(self.read(name)), columns=list(columns)).to_pylist()
 
     def strategy(self, name):
-        return self.snapshots.get(name, []), self.parquet(self.catalog["portfolios"][name]["path"], WEIGHTS_COLUMNS)
+        portfolios = self.catalog["portfolios"]
+        if isinstance(portfolios, dict) and name not in portfolios:
+            raise MissingCacheData("归因缓存缺少请求策略")
+        return self.snapshots.get(name, []), self.parquet(portfolios[name]["path"], WEIGHTS_COLUMNS)
 
 
 def positive_finite(value):

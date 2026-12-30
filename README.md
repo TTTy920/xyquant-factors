@@ -50,15 +50,19 @@ OAuth 连接通过客户端原生入口授权和管理；个人空间用于账�
 
 组合收益归因使用 `portfolio-attribution`：支持客户自带持仓，或选择300增强、xgb500增强、xgb1000增强、xgb2000增强四个预置策略。策略和基准权重、快照通过 `query_stock_data(dataset="attribution_bundle")` 取得，本地缓存按服务端声明的有效期校验。市场收益、市值、Barra暴露、行业和日历从项目基础数据目录读取。Barra 使用期初十个风格完整、流通市值为正的股票构建回归样本；Brinson 分析行业配置和选择贡献。计算和报告交付在本地完成。
 
-RankIC测试使用 `factor-rankic`：因子可以来自用户文件或 MCP 授权导出；复权价格、交易日历和历史在市状态来自项目基础数据目录。按日、周、月、季频计算，在本地交付 `report.md`、`rankic.xlsx` 和 `metadata.json`。
+[因子研究](plugins/xyquant/skills/factor-research/SKILL.md)使用 `factor-research`，涵盖 RankIC、IC 衰减、分组、因子比较和增量检验。因子值可来自用户文件或 MCP 授权导出。复权价格、交易日历和历史在市状态按需通过 `query_rankic_data` 获取。
+
+[Barra 本地查询](plugins/xyquant/skills/portfolio-attribution/references/barra-data.md)支持独立查看个股风格暴露、估算日周月因子收益率。通过 `query_stock_data` 获取所需基础数据，无需上传或选择持仓。
 
 [离线盈利评分](plugins/xyquant/skills/earnings-score-offline/SKILL.md) 使用 `earnings-score-offline`，通过 `query_strategy_research(dataset="earnings_score")` 核对快照版本，按需下载四个文件。在本地查询和比较五维盈利评分、分析持仓或模拟利润变化，持仓和情景参数留在本地。
 
 [个股研究与持仓诊断](plugins/xyquant/skills/stock-research/SKILL.md)使用 `stock-research`，接替原有的个股持有诊断入口。`profile` 提供个股画像、申万一级同行比较和融资余额，`diagnosis` 查看四因子判断、四个预置策略的两期持仓变化和可核实的公告新闻。`full` 同时输出两部分，分别展示。还可用已保存的选股结果及其摘要追溯候选股和边界同分股的原榜排名与分项贡献。
 
-[智能多因子选股与历史回测](plugins/xyquant/skills/factor-screening/SKILL.md)使用 `factor-screening`，可在授权 A 股、自选股或历史指数成份中按原值和分位筛选，按方向和权重打分，导出候选名单及边界同分名单。区间回测沿用原选股规则，按[回测说明](plugins/xyquant/skills/factor-screening/references/backtest.md)选择严格时点缓存或历史观察模拟。
+[智能多因子选股与历史回测](plugins/xyquant/skills/stock-selection/SKILL.md)使用 `stock-selection`，可在授权 A 股、自选股或历史指数成份中按原值和分位筛选，按方向和权重打分，导出候选名单及边界同分名单。区间回测沿用原选股规则，按[回测说明](plugins/xyquant/skills/factor-screening/references/backtest.md)选择严格时点缓存或历史观察模拟。
 
-多因子合成使用 `factor-synthesis`：用户指定2–10个因子，按因子方向计算同日共同样本的分位分数，支持等权、手动权重、历史RankIC均值或RankICIR权重。在本地交付 `scores.csv`、`report.md` 和 `metadata.json`。历史权重需要可比且覆盖足够历史期数的RankIC结果。
+多因子合成使用 `stock-selection` 的 `score` 操作。用户指定2–10个因子，按因子方向计算同日共同样本的分位分数，支持等权、手动权重、历史RankIC均值或RankICIR权重。在本地交付 `scores.csv`、`report.md` 和 `metadata.json`。历史权重需要可比且覆盖足够历史期数的RankIC结果。
+
+[个股择时](plugins/xyquant/skills/stock-timing/SKILL.md)用于技术信号、条件收益和历史验证。[投资想法验证](plugins/xyquant/skills/quant-lab/SKILL.md)用于历史条件检验、对比和增量研究。研究结论需说明实际样本、期间和时点限制。
 
 期货研究提供五个本地计算 Skill，包括`futures-member-diagnosis`（每周品种名单、拥挤度、会员热力图及同步性分析）、`futures-strategy-comparison`（股指/商品/国债策略表现、信号及收益贡献）、`equity-basis-analysis`（股指基差与历史分位）、`equity-relative-value`（跨期及跨品种配对）、`equity-roll-hedge`（滚贴水、对冲成本和双历史分位）。五个 Skill 通过 `query_futures_data` 按需直接查询已发布研究数据，在用户电脑运行原计算代码。共享代码与[取数说明](plugins/xyquant/shared/futures/references/mcp-data.md)位于 `plugins/xyquant/shared/futures/`，需要 Python 3.10+ 及该目录的 `requirements.txt`。
 

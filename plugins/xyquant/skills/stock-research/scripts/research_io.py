@@ -98,7 +98,7 @@ def save_export_job(project, job_id, raw):
     job = load_json_bytes(raw)
     jid, filename, size, digest, grant = download.checked_job(job)
     require(size <= MAX_ARCHIVE_BYTES, "单日导出文件超过 32 MiB，请按因子拆分，禁止改为上传私有名单")
-    require(job_id == jid and grant["expires_at"] > time.time(), "任务编号不匹配或下载票据已过期")
+    require(job_id == jid, "任务编号不匹配")
     sel = job.get("selection")
     require(
         isinstance(sel, dict) and sel.get("start") == sel.get("end") and isinstance(sel.get("codes"), list),
@@ -114,6 +114,8 @@ def save_export_job(project, job_id, raw):
     require(len(names) == 1 or filename.endswith(".zip"), "多因子导出须为 ZIP 文件")
 
     marker = scope(jid, digest, day, names, [])
+    if grant["expires_at"] <= time.time():
+        download.fail("grant_expired", "请为同一任务重新取得下载凭据。")
     download.save(project, job)
     download.store(download.job_folder(project, jid, False), marker, filename=RESEARCH_SCOPE_MARKER)
     return {"status": "ready", "job": jid, "sha256": digest, "bytes": size, "date": day.isoformat(), "factors": names}
@@ -168,6 +170,10 @@ def _read_scope_marker(folder):
         candidate = folder / name
         if candidate.exists():
             return load_json_bytes(read_local(candidate, MAX_JOB_BYTES)), name
+    if (folder / ".xyquant-state.json").exists():
+        raise ResearchError(
+            "本地缓存存在但缺少已核验的同日无代码筛选范围标记（多日或固定名单下载缓存不可直接复用于个股研究全截面，请先通过 research.py save 或 receive 落盘）"
+        )
     raise ResearchError("缓存目录缺少已核验的范围标记（请先通过 research.py save 或 receive 落盘）")
 
 

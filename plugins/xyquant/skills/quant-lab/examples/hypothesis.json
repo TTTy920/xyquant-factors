@@ -1,0 +1,28 @@
+{
+  "as_of": "2024-06-26",
+  "steps": [
+    {
+      "id": "inputs",
+      "operation": "load",
+      "spec": {
+        "sources": {
+          "calendar": "calendar.csv",
+          "prices": "prices.csv",
+          "factors": "factors.csv",
+          "universe": {"listed": true}
+        }
+      }
+    },
+    {
+      "id": "one_day",
+      "operation": "hypothesis",
+      "spec": {
+        "start": "2024-06-24",
+        "end": "2024-06-25",
+        "frequency": "daily",
+        "horizons": [1],
+        "conditions": {"A": {"factor": "DEMO_SIGNAL", "op": "ge", "threshold": 1}}
+      }
+    }
+  ]
+}

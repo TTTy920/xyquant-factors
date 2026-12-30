@@ -1,0 +1,7 @@
+{
+  "as_of": "2024-02-08",
+  "source": {"kind": "adjusted_close", "path": "prices.csv"},
+  "calendar": "calendar.csv",
+  "indicator_config": {"breakout_window": 2},
+  "rules": {"conditions": [{"kind": "compare", "left": "close", "op": ">", "right": "prior_high"}]}
+}
