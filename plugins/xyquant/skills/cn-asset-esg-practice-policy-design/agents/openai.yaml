@@ -1,0 +1,4 @@
+interface:
+  display_name: "国内资管机构ESG实践查询及基金公司ESG制度自定义设计"
+  short_description: "查询及比较机构ESG实践，审阅PDF并按协会要求定制公司可持续投资制度"
+  default_prompt: "使用 $cn-asset-esg-practice-policy-design，查询国内资管机构ESG实践，或参考协会要求与选定同行设计、审阅公司ESG制度。"

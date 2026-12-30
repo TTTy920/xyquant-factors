@@ -84,6 +84,8 @@ A 类网下打新测算使用 [ipo-return-calculator](plugins/xyquant/skills/ipo
 
 指标背离有效性观察与回测使用 [indicator-divergence-backtest](plugins/xyquant/skills/indicator-divergence-backtest/SKILL.md)：读取用户两份CSV／Excel或同表两列指标，支持日、周、月及混合频率、可用时间与披露滞后，按指定均线和区间回测股债、大小盘、价值成长与31个行业，交付交互HTML、Excel底稿和结果JSON。行情通过 `query_market_observation(dataset="financing_turnover_divergence")` 获取，计算和报告生成在本地完成；融资余额与沪深成交额保留为内置演示。需要 Python 3.11+，依赖见技能内 `requirements.txt`。按日期查询直接返回原始值；完整回测通过同一工具的 `metric="download"` 获取五份CSV，服务器共享缓存固定一小时。本地输入保存在 `xyquant-data/inputs/divergence/current/`，格式转换只在同目录准备内置指标和版本信息，更新覆盖，临时下载文件完成后清理。
 
+国内资管机构 ESG 实践及基金公司制度研究使用 [cn-asset-esg-practice-policy-design](plugins/xyquant/skills/cn-asset-esg-practice-policy-design/SKILL.md)。通过 `query_esg_data` 获取授权研究资料，在本地查询投票与产品、比较同行政策、审阅 PDF 和编写制度。客户材料及输出保存在本地。
+
 基金季报观点研究使用 [fund-quarterly-viewpoint-analysis](plugins/xyquant/skills/fund-quarterly-viewpoint-analysis/SKILL.md)：`query_fund_quarterly_reports` 按基金、季度、基金类型或对应季度经理直接返回完整原文，不生成下载包。Skill 按原版执行观点提取、跨期与多产品比较，并在本地交付离线 HTML、Markdown 或 Excel/CSV；本地 SQLite 只接收所需数据，季度数量自动识别。
 
 主动权益基金画像使用 [active-equity-fund-visuals](plugins/xyquant/skills/active-equity-fund-visuals/SKILL.md)：`query_active_equity_data` 按基金、日期和数据类别直接返回净值、历史分类、年度/月度记录、行业配置、重仓、概念及观点原文。原版提取与出图脚本在本地完成自定义区间排名、情景统计及 HTML、PNG、CSV 交付，不下载全库。

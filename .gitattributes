@@ -20,3 +20,4 @@ plugins/xyquant/skills/earnings-score-offline/** -text whitespace=cr-at-eol
 plugins/xyquant/shared/quant_lab/hypothesis.py -text whitespace=cr-at-eol
 plugins/xyquant/shared/quant_lab/matching.py -text whitespace=cr-at-eol
 plugins/xyquant/skills/factor-research/** -text whitespace=cr-at-eol
+plugins/xyquant/skills/cn-asset-esg-practice-policy-design/** -text whitespace=cr-at-eol
