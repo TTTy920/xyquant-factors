@@ -1,6 +1,6 @@
 ---
 name: xyquant-login
-description: 在 Codex、Claude Code 或 WorkBuddy 中连接、重新授权 XYQuant 插件，获取本次授权入口并诊断 MCP 连接超时。可在 Windows、macOS、Linux 上使用各客户端提供的原生入口。
+description: 在 Codex、Claude Code 或 WorkBuddy 中连接、重新授权 XYQuant 插件，获取本次授权入口，处理 MCP 连接超时或 WorkBuddy 桌面端点击「信任」无反应的问题。可在 Windows、macOS、Linux 上使用各客户端提供的原生入口。
 ---
 
 # XYQuant 插件授权
@@ -14,6 +14,8 @@ description: 在 Codex、Claude Code 或 WorkBuddy 中连接、重新授权 XYQu
 | Codex | 已配置 `xyquant` 时使用 `codex mcp login xyquant`。有脚本环境时，运行 `scripts/login.py --client codex --login`，可同时处理本地网络超时。 |
 | Claude Code | 在当前会话输入 `/mcp`，选择地址匹配 XYQuant 的服务并按提示授权。也可运行 `scripts/login.py --client claude --login`，由脚本识别服务名并调用该版本的 `claude mcp login`。用户在 `/mcp` 中看到自定义名称时可带 `--server 实际名称`。旧版 CLI 或只提供会话界面时沿用 `/mcp`。 |
 | WorkBuddy | 已有远程连接时优先点当前任务的「连接」或「重新连接」。桌面客户端需要独立方法、原生授权出现 `invalid_target` 或要使用本地连接器时，使用下文的 WorkBuddy 脚本。云端任务使用平台的连接卡片。 |
+
+如果 WorkBuddy 桌面端用户反馈点击 XYQuant 原生连接的「信任」后没反应，直接运行 `scripts/login.py --client workbuddy --login`，按下文「WorkBuddy 桌面本地连接器」继续，不再让用户重复点击原连接的「信任」。
 
 在用户原来的客户端中检查连接结果。用户确认、回到客户端后，用一次只读 XYQuant 查询验证可用性，例如查询 `ROE_TTM` 的目录定义，再继续原任务。出现拒绝、取消或过期时，按实际结果告知用户。仅进入授权页、列出操作步骤或通过网络检查时，状态仍为待授权或待验证。
 
