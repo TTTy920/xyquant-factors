@@ -1,0 +1,12 @@
+interface:
+  display_name: "每日跨资产市场复盘"
+  short_description: "基于 XYQuant MCP 生成含股债性价比、基金仓位和泡沫信号的跨资产看板"
+  default_prompt: "请用 $xyquant-market-dashboard 生成最新一期每日跨资产市场复盘，提供离线 HTML 和较上期变化。"
+
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "xyquant"
+      description: "市场观察 query_market_observation 与策略目录 query_strategy_research"
+      transport: "streamable_http"
+      url: "https://47.103.215.251/mcp"
