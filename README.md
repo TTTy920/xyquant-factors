@@ -88,7 +88,7 @@ A 类网下打新测算使用 [ipo-return-calculator](plugins/xyquant/skills/ipo
 
 基于利润表的固收+基金收益拆分使用 [fixed-income-plus-return-contribution-analysis](plugins/xyquant/skills/fixed-income-plus-return-contribution-analysis/SKILL.md)：通过 `query_fund_return_data(dataset="catalog"/"workbook")` 获取授权的原始 Excel，在本地使用原版 SQLite、查询和导出脚本分析六项既有收益贡献，支持基金识别、筛选排序、比较、经理快照、描述统计及 HTML、Excel、CSV、图表交付。原始工作簿在 `xyquant-data/inputs/fund-return/` 校验复用，源版本变化时按原版流程建立候选库；服务器只提供原始数据。
 
-基金持仓与行业超低配分析使用 [fund-holdings-allocation-research](plugins/xyquant/skills/fund-holdings-allocation-research/SKILL.md)：`query_fund_holdings_data` 按基金和报告期返回原始资料、完整持仓及季度重仓股，行业分类与指数成分复用 `query_index_allocation_data`。本地按原版处理份额映射、披露时点、股票资产口径、行业超低配及跨期变化，交付文字、表格、PNG 和结果 JSON。仅查询所需数据行，临时格式转换完成后清理，不下载基金全库。
+基金持仓与行业超低配分析使用 [fund-holdings-allocation-research](plugins/xyquant/skills/fund-holdings-allocation-research/SKILL.md)。通过 `query_fund_holdings_data` 的 `allocation_inputs` 获取所选基金资料和同一批次的持仓、历史基准、指数权重及申万一级分类。在本地按当期有效的复合权益基准或指定指数进行比较，支持历史基准变更、半年序列与完整持仓行业热力图。原始持仓查询继续可用。
 
 指标背离有效性观察与回测使用 [indicator-divergence-backtest](plugins/xyquant/skills/indicator-divergence-backtest/SKILL.md)：读取用户两份CSV／Excel或同表两列指标，支持日、周、月及混合频率、可用时间与披露滞后，按指定均线和区间回测股债、大小盘、价值成长与31个行业，交付交互HTML、Excel底稿和结果JSON。行情通过 `query_market_observation(dataset="financing_turnover_divergence")` 获取，计算和报告生成在本地完成；融资余额与沪深成交额保留为内置演示。需要 Python 3.11+，依赖见技能内 `requirements.txt`。按日期查询直接返回原始值；完整回测通过同一工具的 `metric="download"` 获取五份CSV，服务器共享缓存固定一小时。本地输入保存在 `xyquant-data/inputs/divergence/current/`，格式转换只在同目录准备内置指标和版本信息，更新覆盖，临时下载文件完成后清理。
 

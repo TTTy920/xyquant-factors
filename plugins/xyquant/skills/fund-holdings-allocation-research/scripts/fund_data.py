@@ -11,6 +11,7 @@ import numpy as np
 from openpyxl import load_workbook
 import pandas as pd
 import pyarrow.parquet as pq
+from product_scope import product_structure
 
 
 class DataError(ValueError):
@@ -21,8 +22,12 @@ class DataError(ValueError):
 
 def security_key(code: str) -> str:
     key = str(code).strip().upper()
-    match = re.fullmatch(r"([0-9]{1,5})\.HK", key)
-    return f"{match[1].zfill(5)}.HK" if match else key
+    if key in {"", "NULL", "NONE", "NAN", "<NA>", "-", "--", "N/A"}:
+        return ""
+    match = re.fullmatch(r"([0-9]{1,5})(!\d+)?\.HK", key)
+    if match and not int(match[1]):
+        return ""
+    return f"{match[1].zfill(5)}{match[2] or ''}.HK" if match else key
 
 
 _CATALOG = {
@@ -167,6 +172,9 @@ class DataStore:
         self.master = None
         self.metadata_conflicts = set()
         self._industry_cache = {}
+        # A multi-period report reads the same fund partition repeatedly.
+        # Keep just one partition on this request's DataStore, never across clients.
+        self._holding_cache = None
 
     def _path(self, key: str) -> Path:
         path = self.config.get(key)
@@ -254,7 +262,9 @@ class DataStore:
             if target_flag is False or target_initial not in {None, initial}:
                 raise DataError(f"{requested} 的份额映射目标 {initial} 未能核实为初始代码。", "unresolved_initial")
 
+        structure = product_structure(catalog, master, initial_catalog, initial_master)
         return {
+            **({"product_structure": structure} if structure else {}),
             "requested_code": requested,
             "requested_name": catalog.get("name") or master.get("name") or requested,
             "initial_code": initial,
@@ -273,14 +283,19 @@ class DataStore:
         published_by = _exact_date(as_of, "披露截至日") if as_of else None
         prior_to = _exact_date(before, "比较期") if before else None
         path = self._path(f"{scope}_holdings")
-        keys = set(pq.ParquetFile(path).schema_arrow.names)
-        missing = (_REQUIRED_HOLDINGS | {"基金代码"}) - keys
-        if missing:
-            raise DataError(f"{path.name}缺少持仓字段 {', '.join(sorted(missing))}。")
-        raw = pq.read_table(path, columns=[key for key in _HOLDINGS if key in keys],
-                            filters=[("基金代码", "=", initial_code)]).to_pandas().rename(columns=_HOLDINGS)
-        raw["period"] = raw["period"].map(_calendar_date)
-        raw["public_date"] = raw["public_date"].map(_calendar_date)
+        stamp = path.stat()
+        cache_key = (path, initial_code, scope, stamp.st_size, stamp.st_mtime_ns)
+        if self._holding_cache is None or self._holding_cache[0] != cache_key:
+            keys = set(pq.read_schema(path).names)
+            missing = (_REQUIRED_HOLDINGS | {"基金代码"}) - keys
+            if missing:
+                raise DataError(f"{path.name}缺少持仓字段 {', '.join(sorted(missing))}。")
+            raw = pq.read_table(path, columns=[key for key in _HOLDINGS if key in keys],
+                                filters=[("基金代码", "=", initial_code)]).to_pandas().rename(columns=_HOLDINGS)
+            raw["period"] = raw["period"].map(_calendar_date)
+            raw["public_date"] = raw["public_date"].map(_calendar_date)
+            self._holding_cache = (cache_key, raw)
+        raw = self._holding_cache[1]
         eligible = raw["period"].map(
             lambda period: period is not None and (period.month, period.day) in _REPORT_ENDS[scope],
         )
@@ -317,6 +332,8 @@ class DataStore:
         if rows["original_code"].isna().any():
             raise DataError(f"{initial_code} 在 {period} 有股票代码缺失。", "invalid_holdings")
         rows["code"] = rows["original_code"].map(security_key)
+        if rows["code"].eq("").any():
+            raise DataError(f"{initial_code} 在 {period} 有无效的证券代码。", "invalid_holdings")
         if rows["code"].duplicated().any():
             duplicates = rows.loc[rows["code"].duplicated(), "code"].unique()
             raise DataError(f"{initial_code} 在 {period} 有重复股票代码 {', '.join(duplicates[:5])}。",

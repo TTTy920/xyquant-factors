@@ -1,74 +1,130 @@
-"""Run in an isolated interpreter so the original skill's module names stay isolated."""
-import argparse,json,sys,tempfile
+"""Run the shipped v2.0.4 analyzer against a full fixture and equivalent selected MCP rows."""
+import argparse
+from datetime import date
+import json
 from pathlib import Path
+import sys
+import tempfile
+import time
 from unittest.mock import patch
-from openpyxl import Workbook
+
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-ROOT=Path(__file__).resolve().parents[1]
-SKILL=ROOT/'plugins/xyquant/skills/fund-holdings-allocation-research'
+ROOT = Path(__file__).resolve().parents[1]
+SKILL = ROOT/'plugins/xyquant/skills/fund-holdings-allocation-research'
 sys.path.insert(0,str(SKILL/'scripts'))
-import mcp_analyze as adapter
-import analyze as original
+import analyze
+import xyquant_inputs as adapter
+from xyquant_reader import select_period
 
-def book(path,sheet,rows,columns):
-    w=Workbook();s=w.active;s.title=sheet;s.append(columns)
-    for row in rows:s.append([row.get(c) for c in columns])
-    w.save(path);w.close()
+FUND = '000001.OF'
+SHARE = '000002.OF'
+DAYS = ['2025-12-31','2026-06-30','2026-09-30']
+STOCKS = ['600001.SH','00700.HK']
+INDICES = ['000300.SH','000905.SH']
+
+
+def build(root):
+    records = []
+    for code, flag in [(FUND,'是'),(SHARE,'否')]:
+        records.append(dict(code=code,catalog=json.dumps(dict(name=code,initial_flag=flag)),
+                            master=json.dumps(dict(initial_code=FUND)), conflict=False))
+    release = dict(schema='fund-benchmark-v2',version='sample',valid_through='2026-12-31')
+    job = dict(query=SHARE,metadata=records,release=release)
+    adapter.prepare(root,job,SHARE)
+    holdings, contracts, industry, stats, weights = [], [], [], [], []
+    for n, (day, disclosed, pct) in enumerate(zip(DAYS,['20260330','20260828','20261028'],
+                                                 [[.4,.6],[.6,.4],[.2,.1]])):
+        stamp = date.fromisoformat(day)
+        month = day[:7].replace('-','')
+        index = INDICES[min(n,1)]
+        if n < 2:
+            contracts.append(dict(基金代码=FUND,开始日=date(2025+n,1,1),结束日=date(2025+n,12,31),
+                是否初始='是',核定版行号=n,分期状态='历史',分项序号=1,基准原文=index,拆分状态='标准',
+                类别='股票指数',原权重小数=1.,mapping_status='可定位',needs_review=False,resolved_code=index,
+                分项原文=index,业绩基准代码=index,weight_name=index,明示币种=None,折算说明=None))
+        for rank,(code,weight) in enumerate(zip(STOCKS,pct),1):
+            holdings.append({'基金代码':FUND,'报告期':day.replace('-',''),'信息发布日期':disclosed,'股票代码':code,
+                '序号':rank,'占股票总市值比例':weight,'占资产净值比例':weight*.9,'股票总仓位':.9,
+                '持股数量(股)':100.,'市值(元)':200.})
+            industry.append(dict(month=month,code=code,date=stamp,sw1=['银行','传媒'][rank-1]))
+        for code in INDICES:
+            stats.append(dict(index_code=code,date=stamp,month=month,n=2,weight_sum=100.,null_count=0,
+                              source='sample',flagged=False))
+            for stock in STOCKS:
+                weights.append(dict(index_code=code,month=month,date=stamp,wind_code=stock,sec_name=stock,i_weight=50.))
+    rows = dict(benchmarks=contracts,industry=industry,index_months=stats,index_weights=weights,
+                full_holdings=holdings[:4],heavy_holdings=holdings)
+    for name, items in rows.items():
+        pq.write_table(pa.Table.from_pylist(items),root/(name+'.parquet'))
+
+    class Fixture:
+        def tables(self, names, **args):
+            tables = {}
+            if args['part']=='fund':
+                assert args['fund']==FUND
+                tables['benchmarks'] = pa.Table.from_pylist(contracts)
+                scope = args['scope']
+                if scope!='none':
+                    tables[scope+'_holdings'] = pa.Table.from_pylist(rows[scope+'_holdings'])
+                if args.get('index_code'):
+                    tables['index_names'] = tables['benchmarks'].select(
+                        ['resolved_code','mapping_status','needs_review','weight_name'])
+            else:
+                months = args['months'].split(',')
+                codes = args.get('indices','').split(',')
+                for key in ('industry','index_months','index_weights'):
+                    table = pa.Table.from_pylist(rows[key])
+                    selected = table.filter(pa.compute.is_in(table['month'],value_set=pa.array(months)))
+                    if key=='index_weights':
+                        tables['stock_names'] = selected.select(['month','date','wind_code','sec_name'])
+                    if key!='industry':
+                        selected = selected.filter(pa.compute.is_in(selected['index_code'],value_set=pa.array(codes)))
+                    tables[key] = selected
+            assert set(tables)==set(names)
+            return tables
+    fixture = Fixture()
+    fixture.job = job
+    return fixture
+
 
 def main():
-    with tempfile.TemporaryDirectory() as temp:
-        root=Path(temp);catalog=[{'证券代码':c,'证券简称':n,'是否初始基金':flag,'投资类型(二级分类)':'增强指数型基金','跟踪指数代码':'000300.SH','跟踪指数名称':'沪深300','业绩比较基准':'沪深300指数*95%+存款利率*5%'} for c,n,flag in [('000001.OF','测试A','是'),('000002.OF','测试C','否')]]
-        master=[{'基金代码':c,'基金简称':n,'基金全称':n,'初始基金代码':'000001.OF','是否初始基金':flag} for c,n,flag in [('000001.OF','测试A','是'),('000002.OF','测试C','否')]]
-        columns={'fund_catalog':list(catalog[0]),'fund_master':list(master[0])}
-        config={k:root/(k+'.xlsx') for k in columns}
-        book(config['fund_catalog'],'全部基金',catalog,columns['fund_catalog']);book(config['fund_master'],'Sheet1',master,columns['fund_master'])
-        holdings={};industry=[];indices=[]
-        for scope in ('full','heavy'):
-            rows=[]
-            for period,published,weights in [('20251231','20260330',[.4,.6]),('20260630','20260828',[.6,.4]),('20260930','20261028',[.2,.1])]:
-                for rank,(code,weight) in enumerate(zip(['600001.SH','00700.HK'],weights),1):
-                    rows.append({'基金代码':'000001.OF','报告期':period,'信息发布日期':published,'股票代码':code,'序号':rank,'占股票总市值比例':weight,'占资产净值比例':weight*.9,'股票总仓位':.9,'持股数量(股)':100.,'市值(元)':200.})
-            holdings[scope]=rows;path=root/(scope+'.parquet');pq.write_table(pa.Table.from_pylist(rows),path);config[scope+'_holdings']=path
-        for period in ('2025-12-31','2026-06-30','2026-09-30'):
-            for code,name,sector,weight in [('600001.SH','股票甲','银行',50.),('00700.HK','股票乙','传媒',50.)]:
-                industry.append({'date':period,'wind_code':code,'sw1':sector})
-                indices.append({'date':period,'index':'000300.SH','wind_code':code,'sec_name':name,'i_weight':weight})
-        config['industry']=root/'industry.xlsx';book(config['industry'],'Sheet1',industry,['date','wind_code','sw1'])
-        version='index-'+'a'*32;pages=[]
-        for period in ('2025-12-31','2026-06-30','2026-09-30'):
-            rows=[r for r in indices if r['date']==period]
-            q=dict(dataset='constituents',index_code='000300.SH',date=period,data_version=version,offset=0,limit=200)
-            pages.append(dict(dataset='constituents',delivery='inline',data_version=version,query=q,offset=0,limit=200,rows=rows,total_rows=2,returned_rows=2,next_offset=None,next_request=None))
-        pagefile=root/'indices.json';pagefile.write_text(json.dumps(pages),encoding='utf-8')
-        configfile=root/'config.json';configfile.write_text(json.dumps({k:str(v) for k,v in config.items()}),encoding='utf-8')
-        class Fake:
-            def __init__(self,tool):self.tool=tool;self.version=version;self.catalog={'metadata_columns':columns}
-            def require_catalog(self):pass
-            def query(self,**q):
-                d=q['dataset']
-                if d=='funds':return {'rows':[{'source':k,'source_row':i+2,'values_json':json.dumps(row,ensure_ascii=False)} for k,values in [('fund_catalog',catalog),('fund_master',master)] for i,row in enumerate(values)]}
-                if d.startswith(('full_','heavy_')):
-                    rows=holdings[d.split('_')[0]]
-                    if d.endswith('_dates'):return {'rows':[{'报告期':r['报告期'],'信息发布日期':r['信息发布日期']} for r in rows]}
-                    return {'rows':[r for r in rows if r['报告期']==q['date'].replace('-','')]}
-                if d=='indices':return {'rows':[{'index_code':'000300.SH','index_names':['沪深300']}]}
-                if d in ('index_dates','industry_dates'):return {'rows':[{'date':p} for p in ('2025-12-31','2026-06-30','2026-09-30')]}
-                if d=='constituents':return {'rows':[r for r in indices if r['date']==q['date']]}
-                if d=='industry':return {'rows':[r for r in industry if r['date']==q['date'] and r['wind_code'] in q['codes']]}
-                raise AssertionError(q)
-        scenarios=[('resolve',{}),('holdings',{}),('profile',{}),('compare',{}),('compare',{'scope':'heavy'}),('changes',{}),('compare',{'date':'2025-12'}),('compare',{'as_of':'2026-08-01'}),('changes',{'start':'2025-12-31','date':'2026-06-30'})]
-        for action,extra in scenarios:
-            args=argparse.Namespace(action=action,project=root,fund='000002.OF',config=configfile,index_pages=pagefile,scope=None,date=None,start=None,as_of=None,benchmark=None,out_dir=None,no_plot=True)
-            for k,v in extra.items():setattr(args,k,v)
-            expected=original.run(args)
-            with patch.object(adapter,'Reader',side_effect=lambda _,tool:Fake(tool)):actual=adapter.run(args)
-            assert actual==expected,(action,extra,actual,expected)
-            assert not list((root/'xyquant-data/inputs/fund-holdings').glob('.selected-*'))
-        # An incomplete disclosure must not become available simply by dropping later rows.
-        dates=[{'报告期':'20260630','信息发布日期':'20260801'},{'报告期':'20260630','信息发布日期':'20260828'},{'报告期':'20251231','信息发布日期':'20260330'}]
-        assert adapter.select_period(dates,'full',as_of='2026-08-15')=='2025-12-31'
-        assert adapter.select_period(dates,'full',as_of='2026-08-28')=='2026-06-30'
-        print(json.dumps({'passed':True,'original_equivalence_scenarios':len(scenarios),'disclosure_boundary':True,'temporary_inputs_cleaned':True}))
-if __name__=='__main__':main()
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        source = build(root)
+        scenarios = [('resolve',{}), ('resolve',{'date':'2026-06-30'}), ('holdings',{}), ('profile',{}),
+            ('compare',{}), ('compare',{'scope':'heavy'}), ('changes',{}), ('compare',{'date':'2025-12'}),
+            ('compare',{'as_of':'2026-08-01'}), ('changes',{'start':'2025-12-31','date':'2026-06-30'}),
+            ('history',{'start':'2025-12','date':'2026-12'}), ('history',{}), ('compare',{'benchmark':INDICES[0]})]
+        for action, fields in scenarios:
+            args = argparse.Namespace(**dict(dict(action=action,fund=SHARE,scope=None,start=None,date=None,
+                                                   as_of=None,benchmark=None),**fields))
+            expected = analyze.run(root,action,SHARE,args.date,args.start,args.scope,args.benchmark,args.as_of)
+            with patch.object(adapter,'TemporaryDirectory',side_effect=lambda **kw:tempfile.TemporaryDirectory(dir=root,**kw)):
+                result = adapter.run(args,source)
+            assert result==expected, (action,fields)
+            assert not list(root.glob('xyquant-fund-*'))
+            assert result['status']=='ok'
+            if action=='changes':
+                assert result['equity_mix_changed'] and result['contract_changed']
+            if action=='history':
+                assert result['valid_count']==2
+        dates = [{'报告期':'20260630','信息发布日期':'20260801'},{'报告期':'20260630','信息发布日期':'20260828'},
+                 {'报告期':'20251231','信息发布日期':'20260330'}]
+        assert select_period(dates,'full',as_of='2026-08-15')=='2025-12-31'
+        assert select_period(dates,'full',as_of='2026-08-28')=='2026-06-30'
+        for url,expiry in [('https://other.invalid',time.time()+60),('https://example.invalid',0)]:
+            try:
+                version = 'allocation-'+'a'*32
+                grant = dict(url=url+'/factors/api/fund-inputs/'+version+'/values',ticket='x',expires_at=expiry)
+                adapter.Source(dict(data_version=version,download=grant),'https://example.invalid')
+            except ValueError:
+                pass
+            else:
+                raise AssertionError('untrusted destination or expired grant')
+        print(json.dumps(dict(passed=True,scenarios=len(scenarios))))
+
+
+if __name__=='__main__':
+    main()

@@ -1,4 +1,4 @@
-"""Holdings weights, benchmark intervals, and comparable period changes."""
+"""Raw disclosures and SW1 weights, normalized only on complete classified portfolios."""
 
 from collections import defaultdict
 from math import fsum, isfinite
@@ -29,11 +29,29 @@ def _name(value):
     return str(value).strip() or None
 
 
+def _sector(value):
+    label = _name(value)
+    return UNKNOWN if not label or label.casefold() in {
+        "0", "0.0", "-", "--", "na", "n/a", "none", "null", "<na>", "nan"
+    } else label
+
+
 def _industries(rows, key):
     groups = defaultdict(list)
     for row in rows:
         groups[row["sector"]].append(row[key])
     return {sector: (fsum(weights), len(weights)) for sector, weights in groups.items()}
+
+
+def _classified(rows, key, normalize=True):
+    """New rows for analytics. Never alter NAV weights, stock ranks or original disclosures."""
+    known = [r for r in rows if r["sector"] != UNKNOWN]
+    total = fsum(r[key] for r in known)
+    if total <= EPSILON:
+        return [], total
+    if not normalize:
+        return known, total
+    return [{**r, key: 100.0*r[key]/total} for r in known], total
 
 
 def profile(holding, classification, names=None):
@@ -42,7 +60,9 @@ def profile(holding, classification, names=None):
     names = names or {}
     rows = []
     for record in holding["rows"].itertuples(index=False):
-        code = str(record.code)
+        code = security_key(record.code)
+        if not code:
+            raise DataError("持仓含无效的证券代码。")
         weight = _number(record.fund_pct)
         if weight is None or weight < 0:
             raise DataError(f"持仓权重缺失或无效：{code}")
@@ -50,7 +70,7 @@ def profile(holding, classification, names=None):
             "code": code,
             "original_code": str(record.original_code),
             "name": _name(names.get(code)),
-            "sector": labels.get(code) or UNKNOWN,
+            "sector": _sector(labels.get(code)),
             "fund_pct": weight,
             "nav_pct": _number(record.nav_pct),
             "quantity": _number(record.quantity),
@@ -62,16 +82,29 @@ def profile(holding, classification, names=None):
     # Keep the disclosure order available, and rank concentration by weight.
     rows.sort(key=lambda row: (row["rank"] is None, row["rank"] or 0, -row["fund_pct"], row["code"]))
     top = sorted(rows, key=lambda row: (-row["fund_pct"], row["code"]))[:10]
-    industries = _industries(rows, "fund_pct")
+    total = fsum(row["fund_pct"] for row in rows)
+    full = holding["scope"] == "full"
+    valid = (abs(total - 100.0) <= SUM_TOLERANCE_PP + EPSILON if full
+             else 0 < total <= 100.0 + SUM_TOLERANCE_PP + EPSILON)
+    classified, retained = _classified(rows, "fund_pct", full)
+    skipped = [r for r in rows if r["sector"] == UNKNOWN]
+    status, reason = "ok", None
+    if not valid:
+        status, reason = "invalid_holdings", f"披露持仓权重合计为 {total:.6g}%，请核实完整性。"
+    elif not classified:
+        status, reason = "classification_missing", "本期无可归类的正权重股票，无法计算行业分布。"
+    industries = _industries(classified, "fund_pct") if status == "ok" else {}
     industry_rows = [
         {"sector": sector, "fund_pct": weight, "stock_count": count}
         for sector, (weight, count) in industries.items()
     ]
     industry_rows.sort(key=lambda row: (row["sector"] == UNKNOWN, -row["fund_pct"], row["sector"]))
-    total = fsum(row["fund_pct"] for row in rows)
     nav_weights = [row["nav_pct"] for row in rows]
     return {
-        "status": "ok" if classification and labels else "classification_missing",
+        "status": status, "reason": reason,
+        "industry_basis": "classified_normalized" if full else "disclosed_of_all_stocks",
+        "classified_pct": retained,
+        "unclassified_count": len(skipped),
         "period": holding["period"],
         "release_date": holding.get("release_date"),
         "scope": holding["scope"],
@@ -80,7 +113,7 @@ def profile(holding, classification, names=None):
         "stock_count": len(rows),
         "weight_sum_pct": total,
         "nav_weight_sum_pct": fsum(nav_weights) if rows and None not in nav_weights else None,
-        "unclassified_pct": industries.get(UNKNOWN, (0.0, 0))[0],
+        "unclassified_pct": fsum(row["fund_pct"] for row in skipped),
         "industries": industry_rows,
         "holdings": rows,
         "top_holdings": top,
@@ -109,7 +142,7 @@ def _benchmark(index_rows, labels):
         rows.append({
             "code": code,
             "name": _name(record.get("sec_name")),
-            "sector": labels.get(code) or UNKNOWN,
+            "sector": _sector(labels.get(code)),
             "index_pct": weight,
         })
 
@@ -118,18 +151,29 @@ def _benchmark(index_rows, labels):
         raise DataError(f"基准权重合计为 {total:.6g}%，需要核对成分覆盖后再计算超低配")
     if len(periods) > 1 or len(indices) > 1:
         raise DataError("基准记录包含多个快照日期或指数代码")
-    for row in rows:
-        row["index_pct"] *= 100.0 / total
-    grouped = _industries(rows, "index_pct")
+    # The component-coverage and total-weight checks precede any SW1 exclusions.
+    preserve = any(r.get("has_nulls", False) for r in index_rows)
+    missing = max(0.0, 100.0-total) if preserve else 0.0
+    unclassified = fsum(r["index_pct"] for r in rows if r["sector"] == UNKNOWN)
+    classified, retained = _classified(rows, "index_pct")
+    if not classified:
+        raise DataError("权益基准无可归类的正权重证券，无法计算行业偏离。")
+    grouped = _industries(classified, "index_pct")
     summary = {
         "index": next(iter(indices), None),
         "period": next(iter(periods), None),
         "stock_count": len(rows),
         "raw_weight_pct": total,
-        "normalized_weight_pct": fsum(row["index_pct"] for row in rows),
-        "unclassified_pct": grouped.get(UNKNOWN, (0.0, 0))[0],
+        "normalized_weight_pct": fsum(row["index_pct"] for row in classified),
+        "industry_basis": "classified_normalized",
+        "classified_pct": retained,
+        "unclassified_count": len(rows)-len(classified),
+        "unclassified_pct": unclassified,
+        "unclassified_label_pct": unclassified,
+        "missing_weight_pct": missing,
+        "has_nulls": preserve,
     }
-    return rows, grouped, summary
+    return classified, grouped, summary
 
 
 def _direction(lower, upper):
@@ -201,47 +245,63 @@ def _stock_contributors(fund_rows, index_rows):
 
 
 def compare(holding, classification, index_rows, names=None):
-    """Compare to a benchmark with bounds for unknown and undisclosed weights."""
+    """Normalize classified portfolios independently. Bounds apply only to heavy holdings."""
     fund = profile(holding, classification, names)
     result = {"status": "unavailable", "fund": fund, "benchmark": None,
               "industries": [], "stock_contributors": {}}
-    if fund["status"] == "classification_missing":
-        return {**result, "reason": "同期申万一级行业分类没有数据"}
+    if fund["status"] != "ok":
+        return {**result, "status":fund["status"], "reason":fund["reason"]}
     if not index_rows:
         return {**result, "reason": "选择的基准没有可用的同期成分权重"}
 
     total = fund["weight_sum_pct"]
-    if fund["scope"] == "full" and abs(total - 100.0) > SUM_TOLERANCE_PP + EPSILON:
-        return {**result, "reason": f"完整持仓权重合计为 {total:.6g}%，需要核对覆盖后再计算超低配"}
-    if fund["scope"] == "heavy" and not 0 < total <= 100.0 + SUM_TOLERANCE_PP + EPSILON:
-        return {**result, "reason": f"重仓股权重合计为 {total:.6g}%，需要核对披露范围"}
     try:
         index, index_groups, benchmark = _benchmark(index_rows, classification["labels"])
     except DataError as error:
         return {**result, "reason": str(error)}
 
-    fund_groups = _industries(fund["holdings"], "fund_pct")
+    heavy = fund["scope"] == "heavy"
+    classified, _ = _classified(fund["holdings"], "fund_pct", not heavy)
+    fund_groups = _industries(classified, "fund_pct")
+    # Every classified sector in the same-month universe must be represented,
+    # including sectors absent on both sides. Never import future labels.
+    for label in set(classification["labels"].values()):
+        sector = _sector(label)
+        if sector != UNKNOWN:
+            fund_groups.setdefault(sector, (0.0, 0))
     undisclosed = max(0.0, 100.0 - total) if fund["scope"] == "heavy" else 0.0
-    fund_allowance = fund["unclassified_pct"] + undisclosed
-    industries = _sector_comparison(fund_groups, index_groups, fund_allowance,
-                                    benchmark["unclassified_pct"])
-    contributors = _stock_contributors(fund["holdings"], index) if fund["scope"] == "full" else {}
+    residual = max(0.0, 100.0-total) if fund["scope"] == "full" and total < 100.0-EPSILON else 0.0
+    fund_allowance = fund["unclassified_pct"] + undisclosed if heavy else 0.0
+    industries = _sector_comparison(fund_groups, index_groups, fund_allowance, 0.0)
+    contributors, note = {}, None
+    if fund["scope"] == "heavy":
+        # A partial disclosure supports bounds, not a point estimate or a
+        # negative contribution for every stock missing from the top list.
+        for row in industries:
+            row["gap_pp"] = None
+        note = "季报仅据已披露重仓判断可确认的偏离方向和最低幅度。"
+    elif benchmark["has_nulls"]:
+        note = "基准含空权重，暂不列示精确个股贡献。"
+    else:
+        contributors = _stock_contributors(classified, index)
     return {"status": "ok", "fund": fund, "benchmark": benchmark,
             "fund_undisclosed_pct": undisclosed, "fund_uncertain_pct": fund_allowance,
-            "industries": industries, "stock_contributors": contributors}
+            "fund_residual_pct": residual, "industries": industries,
+            "stock_contributors": contributors, "stock_contributors_note": note}
 
 
 def _period_summary(comparison):
     original = comparison["fund"]
     return {"fund": {key: original[key] for key in ("period", "release_date", "scope",
-            "classification_date", "stock_count", "weight_sum_pct", "unclassified_pct")},
+            "classification_date", "stock_count", "weight_sum_pct", "unclassified_pct",
+            "unclassified_count", "classified_pct", "industry_basis")},
             "benchmark": comparison["benchmark"]}
 
 
 def _zero_industry(comparison):
+    lower = upper = 0.0
     return {"fund_pct": 0.0, "index_pct": 0.0, "gap_pp": 0.0,
-            "gap_lower_pp": -comparison["benchmark"]["unclassified_pct"],
-            "gap_upper_pp": comparison["fund_uncertain_pct"]}
+            "gap_lower_pp": lower, "gap_upper_pp": upper, "direction": _direction(lower, upper)}
 
 
 def changes(before_comparison, after_comparison):
@@ -268,12 +328,18 @@ def changes(before_comparison, after_comparison):
         b = ending.get(sector, after_zero)
         fund_change = b["fund_pct"]-a["fund_pct"]
         index_change = b["index_pct"]-a["index_pct"]
+        lower = b["gap_lower_pp"] - a["gap_upper_pp"]
+        upper = b["gap_upper_pp"] - a["gap_lower_pp"]
+        direction = _direction(lower, upper)
         rows.append({"sector": sector, "before_fund_pct": a["fund_pct"], "after_fund_pct": b["fund_pct"],
                      "before_index_pct": a["index_pct"], "after_index_pct": b["index_pct"],
                      "before_gap_pp": a["gap_pp"], "after_gap_pp": b["gap_pp"],
+                     "before_direction": a.get("direction"), "after_direction": b.get("direction"),
+                     "before_gap_lower_pp": a["gap_lower_pp"], "before_gap_upper_pp": a["gap_upper_pp"],
+                     "after_gap_lower_pp": b["gap_lower_pp"], "after_gap_upper_pp": b["gap_upper_pp"],
                      "fund_change_pp": fund_change, "index_change_pp": index_change,
                      "gap_change_pp": fund_change-index_change,
-                     "gap_change_lower_pp": b["gap_lower_pp"]-a["gap_upper_pp"],
-                     "gap_change_upper_pp": b["gap_upper_pp"]-a["gap_lower_pp"]})
+                     "gap_change_lower_pp": lower, "gap_change_upper_pp": upper,
+                     "gap_change_direction": {"超配": "上升", "低配": "下降"}.get(direction, direction)})
     rows.sort(key=lambda row: (-abs(row["gap_change_pp"]), row["sector"]))
     return {**result, "status": "ok", "industries": rows}

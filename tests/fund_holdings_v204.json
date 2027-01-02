@@ -1,0 +1,22 @@
+{
+  "agents/openai.yaml": "0f2b87795a592bc540681591b6815f3ae9b405e69f9267d05ffbe23e93394676",
+  "references/client-prompt-guide.md": "fda45fa3589b8cf34d58fba960d01c5ae5b38699608744243f4452e3cb582711",
+  "references/report-template.md": "75c4db65de919e530d150739d4251c3671b8b390fe5ff3e5b5b37ccca3fcab07",
+  "requirements.txt": "9de7222cdf537fa3765f263b30570c7caea1f5ce6c0faf2f3e971c99f0f2a0ad",
+  "scripts/allocation.py": "7dc32a82eb3b939185a531776f124ea7b886bd814ed3b6046b2f20d40a11ac48",
+  "scripts/analyze.py": "8d242a53d1ef7358931c1785eb40074ba81640ff491a2e5ab3191977d0e46426",
+  "scripts/basket.py": "60380ba5a751b043f4f5dc251d15cbd3c6daf1fd7dd7b050a8924ee36d0f16a8",
+  "scripts/contract.py": "6c40b7e38da3c37ea9553847bda6474a178e199b3ab38e44be3db736ded540ce",
+  "scripts/fund_data.py": "240186948dbf213aa2f6b08b050cd036010263dd073592963496327451b1f582",
+  "scripts/heatmap.py": "51e4b0c0409f1d7d9bbca95ade5f7a5cda301003a63001f66abe3062c4869a1a",
+  "scripts/history.py": "4304db2a3c1cd42c17e8cd3196a474391c8158d4b12bd4303da29a56ecd2f536",
+  "scripts/index_labels.py": "9722a3b0b88a415ff9b466114a603f8a0589398a3c0c520b7aa33fdb20e0b323",
+  "scripts/legacy_202503.json": "1ac54f2e2ccef433e3a4c44a3b225a840b918b64d7fda6072c0cda611117214e",
+  "scripts/mcp_analyze.py": "de4ee2bef1ee46c9e28c8f7334e64e74522efe03f867c09e4d264bf9e50946b5",
+  "scripts/output.py": "572e0c1fc05cc2d7caed3c9cc628588063c9218a67a59494a6cf0e2e553c8623",
+  "scripts/plots.py": "e31c2ad973a478811510b6c8cfafedded19aa0acd6aeb13c53f61d3f37e2eb1c",
+  "scripts/product_scope.py": "6f9b8ff55e0becde68fe65b8ddc2572bee657bdbeb94aaaa6d838ca5e218cc24",
+  "scripts/quality_controls.py": "4d151712568de215a245c0d636216a8e5ee90d726c37f33458f389abb8bf25c1",
+  "scripts/report.py": "bc5ed79131d3596c74e49b5adb5d8cd08507d613d476e9dbc446667c80c01ec8",
+  "scripts/xyquant_reader.py": "c6f5d71885dd2c60a6c8984952fbaa871361fd6d69aaa88815764c99a1882c60"
+}
