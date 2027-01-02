@@ -1,0 +1,4 @@
+interface:
+  display_name: "西学东渐研究助手"
+  short_description: "按研究主题综合梳理中文研报与海外论文，也可分别检索或按名称解读"
+  default_prompt: "用 $xyquant-literature 帮我梳理机器学习在量化投资中的相关研究。"

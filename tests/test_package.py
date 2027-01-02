@@ -39,7 +39,15 @@ class PackageTest(unittest.TestCase):
             self.assertEqual(portable["type"], "streamable-http")
             self.assertEqual(portable["url"], servers["xyquant"]["url"])
             skills = {s.parent.name for s in (pkg / "skills").glob("*/SKILL.md")}
-            self.assertEqual(skills, {"factor-download", "portfolio-attribution", "xyquant-login", "factor-research", "stock-research", "stock-selection", "stock-timing", "quant-lab", "futures-member-diagnosis", "futures-strategy-comparison", "equity-basis-analysis", "equity-relative-value", "equity-roll-hedge", "ipo-return-calculator", "cross-asset-market-review", "single-asset-lppls", "etf-index-allocation-research", "fund-quarterly-viewpoint-analysis", "active-equity-fund-visuals", "indicator-divergence-backtest", "a-share-industry-capital-flow-monitor", "industry-rotation-backtest", "fixed-income-plus-return-contribution-analysis", "fund-holdings-allocation-research", "fund-portfolio-characteristics", "gildata-index-replication", "earnings-score-offline", "cn-asset-esg-practice-policy-design", "dividend-defense"})
+            self.assertEqual(skills, {"factor-download", "portfolio-attribution", "xyquant-login", "factor-research", "stock-research", "stock-selection", "stock-timing", "quant-lab", "futures-member-diagnosis", "futures-strategy-comparison", "equity-basis-analysis", "equity-relative-value", "equity-roll-hedge", "ipo-return-calculator", "cross-asset-market-review", "single-asset-lppls", "etf-index-allocation-research", "fund-quarterly-viewpoint-analysis", "active-equity-fund-visuals", "indicator-divergence-backtest", "a-share-industry-capital-flow-monitor", "industry-rotation-backtest", "fixed-income-plus-return-contribution-analysis", "fund-holdings-allocation-research", "fund-portfolio-characteristics", "gildata-index-replication", "earnings-score-offline", "cn-asset-esg-practice-policy-design", "dividend-defense", "xyquant-literature"})
+            # Literature results and downloads must come from the authorized MCP service.
+            literature = pkg / "skills" / "xyquant-literature"
+            self.assertEqual({p.relative_to(literature).as_posix() for p in literature.rglob("*") if p.is_file()},
+                             {"SKILL.md", "agents/openai.yaml"})
+            guide = (literature / "SKILL.md").read_text(encoding="utf-8")
+            for token in ("query_literature", "research:read", 'collection="references"', "download_status"):
+                self.assertIn(token, guide)
+            self.assertNotIn("find_references.py", guide)
             for name in skills:
                 guide = (pkg / "skills" / name / "SKILL.md").read_text(encoding="utf-8-sig")
                 self.assertNotIn("query_barra_data", guide)

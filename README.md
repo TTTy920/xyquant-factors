@@ -43,6 +43,8 @@ OAuth 连接通过客户端原生入口授权和管理；个人空间用于账�
 - “用我的月末持仓做组合收益归因，基准选沪深300。”
 - “用我的因子文件做2025年3月的周频RankIC测试，股票池为全A。”
 - “把 ROE_TTM 和 EP_TTM 等权合成，查看指定日期的综合分数。”
+- “西学东渐有哪些机器学习相关研究？请列出中文研报和对应的英文论文。”
+- “帮我下载《AlphaAgent》和《TradingAgents》的英文原文。”
 - “用市场复盘做一期最新跨资产复盘，生成中文网页报告。”
 - “用单资产 LPPLS 泡沫复盘分析这份日收盘价，生成历史信号和中文网页报告。”
 
@@ -53,6 +55,8 @@ OAuth 连接通过客户端原生入口授权和管理；个人空间用于账�
 [因子研究](plugins/xyquant/skills/factor-research/SKILL.md)使用 `factor-research`，涵盖 RankIC、IC 衰减、分组、因子比较和增量检验。因子值可来自用户文件或 MCP 授权导出。复权价格、交易日历和历史在市状态按需通过 `query_rankic_data` 获取。
 
 [Barra 本地查询](plugins/xyquant/skills/portfolio-attribution/references/barra-data.md)支持独立查看个股风格暴露、估算日周月因子收益率。通过 `query_stock_data` 获取所需基础数据，无需上传或选择持仓。
+
+[西学东渐研究助手](plugins/xyquant/skills/xyquant-literature/SKILL.md) 默认按主题梳理中文研报和相关海外论文，也可以单独查研报或论文。通过 `query_literature` 按账号的研究资料权限检索，支持按名称获取已收录的 PDF。同名论文有多个版本时，可指定工作论文或期刊版。
 
 [红利抗跌](plugins/xyquant/skills/dividend-defense/SKILL.md) 通过 `query_strategy_research(dataset="dividend_defense")` 按月获取授权的因子截面，评分和目标组合在本地生成。数据独立于网站的红利增强抗跌策略。
 
