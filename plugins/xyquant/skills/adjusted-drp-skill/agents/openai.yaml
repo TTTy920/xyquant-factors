@@ -1,0 +1,4 @@
+interface:
+  display_name: "adjusted DRP skill"
+  short_description: "股债性价比测算与月末轮动回测，生成 Excel 和离线交互看板"
+  default_prompt: "使用 $adjusted-drp-skill，通过 XYQuant MCP 读取历史数值，确认权益中枢或上限，复算2.0 并输出三表 Excel 和 ECharts 看板。"

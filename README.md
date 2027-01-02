@@ -76,6 +76,8 @@ OAuth 连接通过客户端原生入口授权和管理；个人空间用于账�
 
 A 类网下打新测算使用 [ipo-return-calculator](plugins/xyquant/skills/ipo-return-calculator/SKILL.md)：通过 `query_ipo_data` 获取 IPO 发行工作簿，在本地按账户规模、年份和板块测算打新收益，支持月度、年度与个股明细。用户也可直接提供本地 Excel。
 
+[股债性价比 2.0 测算与回测](plugins/xyquant/skills/adjusted-drp-skill/SKILL.md) 通过 XYQuant MCP 读取授权的历史数值，在本地复算分位数、按月调整股债仓位，生成三表 Excel 和离线交互看板。
+
 [每日跨资产市场复盘](plugins/xyquant/skills/xyquant-market-dashboard/SKILL.md) 通过 XYQuant MCP 获取市场观察数据、成长价值和大小盘轮动信号及配置权重。结合公开行情和经核验的新闻，在本地使用 Python 3.10+ 生成可离线查看的单文件交互式 HTML。
 
 单资产 LPPLS 泡沫复盘使用 [single-asset-lppls](plugins/xyquant/skills/single-asset-lppls/SKILL.md)：读取用户提供的 CSV 或 Excel 日收盘价，至少需要 250 个有效交易日，在本地计算正负向泡沫置信度、信号区间和事后收益，交付离线 HTML、两张 PNG 与两份 CSV。原包包含多进程计算、本地拟合缓存和 256 行合成示例数据，不调用 MCP 取数。环境检查要求 64 位 Python 3.10.20 及 `scripts/requirements.txt` 中的固定依赖版本；万得全A宽基周报口径另需用户提供对应底稿。详见技能内的[首次使用说明](plugins/xyquant/skills/single-asset-lppls/首次使用.md)。

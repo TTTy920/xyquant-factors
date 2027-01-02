@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>股债性价比 2.0 · 月度轮动回测</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#172f46;font:14px/1.55 "Microsoft YaHei UI","PingFang SC",sans-serif;font-variant-numeric:tabular-nums;--ink:#15334d;--accent:#007f77;--muted:#63768b;--line:#dce4eb}main{max-width:1530px;margin:auto;padding:22px 3.4% 35px}header,.row,.tools,.choice,nav,.key,.heading{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.row,.heading{justify-content:space-between}header{margin:0 0 18px}h1,h2,p{margin:0}h1{font-size:24px;letter-spacing:.3px}h2{font-size:17px}small,.sub,.caption{color:var(--muted);font-size:12px}.seal{height:42px;width:42px;background:var(--ink);border-radius:12px;display:grid;place-items:center}.badge{background:#dff1ed;color:#06756c;border-radius:5px;padding:4px 9px;font-size:12px}.panel{border:1px solid #dee6ec;background:white;border-radius:13px;padding:18px 22px;box-shadow:0 3px 8px #11283d03;margin-bottom:14px}button,input,select{font:inherit;outline-offset:3px;color:var(--ink)}button,select,input{border:1px solid #d5dfe8;border-radius:6px;background:#fff;padding:6px 10px;cursor:pointer}button:hover{color:var(--accent);border-color:#90c5c0}button.active,button.go{color:white;background:var(--ink);border-color:var(--ink)}button.go{background:var(--accent);border-color:var(--accent)}input[type=number]{width:74px;padding-right:2px}input[type=date]{font:13px Arial;width:132px}label{display:flex;align-items:center;gap:7px}.settings{padding-top:15px;padding-bottom:14px}.choice{gap:16px}.tools{gap:7px}nav{gap:4px;background:#edf2f6;padding:3px;border-radius:8px}nav button{font-size:13px;padding:5px 12px;border:none;background:none;color:#546980}.caption{margin-top:9px}.rule{color:var(--accent);font-weight:600}.warn{color:#b03d2d}.metrics{display:grid;grid-template-columns:repeat(6,1fr);padding:16px 0}.metric{padding:0 12%;border-left:1px solid #e3eaf1;white-space:nowrap}.metric:first-child{border:none}.metric strong{font:600 clamp(21px,2vw,30px)/1.55 Arial;display:block;letter-spacing:-.5px}.metric:first-child strong,.metric:nth-child(2) strong{color:var(--accent)}.metric span{color:#536a7d;font-size:13px}.key{gap:20px;font-size:13px}.key i{display:inline-block;width:19px;height:3px;vertical-align:middle;margin-right:7px;border-radius:3px}.heading{margin-bottom:12px}.plot{height:354px;margin-top:6px}.lower{display:grid;grid-template-columns:1.5fr 1fr;gap:14px}.lower .panel{min-width:0}.yearplot{height:305px}.scroll{max-height:321px;overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px;text-align:right;white-space:nowrap}th,td{padding:7px 9px;border-bottom:1px solid #e9eef3}th{color:#5c7387;position:sticky;top:0;background:#f3f7fa;font-weight:500}th:first-child,td:first-child{text-align:left}tbody tr{cursor:pointer}tr:hover,tr.sel{background:#e5f5f2}.pos{color:#007d73}.neg{color:#b55535}details{color:#536a7d;font-size:13px}summary{cursor:pointer;color:var(--ink);font-size:14px;font-weight:600}details p{margin-top:8px}.dim{font-size:12px;color:#657d91}#span{font-weight:600;font-size:13px}#alert:empty{display:none}#alert{padding:6px 0 0}
+@media(max-width:1050px){.metric{padding:0 7%}.lower{grid-template-columns:1fr}.choice{gap:10px}.panel{padding:14px}.metrics{padding:13px 0}}
+@media(max-width:740px){main{padding:14px 9px}h1{font-size:20px}.metrics{grid-template-columns:repeat(3,1fr);row-gap:14px}.metric:nth-child(4){border:none}.metric strong{font-size:21px}.metric span,small{font-size:11px}.plot{height:320px}.key{gap:10px}.yearplot{height:260px}.choice{gap:8px}.panel{padding:12px}.metrics{padding:12px 0}.seal{display:none}nav button{padding:5px 8px}button,select{font-size:13px}td,th{padding:7px 5px}}
+</style></head><body><main>
+<header><div class="tools"><div class="seal"><svg viewBox="0 0 36 36" width="33" height="33" fill="none" stroke-width="2.6" stroke-linejoin="round"><path d="M5 23L13 13L21 18L31 6" stroke="#68dad0"/><path d="M5 29L15 24L23 26L31 19" stroke="white"/></svg></div><div style="margin-left:4px"><h1>股债性价比 2.0 <span style="font-weight:400;color:#8396a7">/</span> 轮动回测</h1><div class="sub">万得全 A　×　中债新综合财富指数　·　月末调仓</div></div></div><div class="tools"><span id="span"></span><span class="badge" id="mode">Excel 原始结果</span></div></header>
+<section class="panel settings" id="settings">
+<div class="row"><div class="choice"><b>权益仓位</b><div class="tools"><button id="wide">0–100%</button><button id="low">0–20%</button></div><label>中枢 <input id="mid" type="number" step="any" min="0" max="100">%</label><label>上限 <input id="cap" type="number" step="any" min="0" max="100">%</label><label>基准 <select id="bench"><option value="50">股债各半</option><option value="center">跟随权益中枢</option></select></label></div><div class="tools"><button class="go" id="apply">重算情景</button><button id="reset">还原 Excel</button></div></div>
+<div class="caption"><span id="formula" class="rule"></span>　中枢对应 50% 分位，实际平均仓位随信号变化。单改上限时中枢取一半。上限约束月末目标，月内仓位自然漂移。</div><div role="alert" class="warn" id="alert"></div></section>
+<div class="row" style="margin:15px 2px 9px"><div class="tools"><b>区间表现</b><span class="dim" id="period"></span></div><div class="tools"><nav id="quick"><button data-n="1">近 1 年</button><button data-n="3">近 3 年</button><button data-n="5">近 5 年</button><button data-n="0" class="active">全部</button></nav><input aria-label="起始日" type="date" id="from"><span>–</span><input aria-label="截止日" type="date" id="to"></div></div>
+<section class="panel metrics" id="metrics"></section>
+<section class="panel"><div class="heading"><div class="key" id="key"></div><nav id="views"><button class="active" data-v="nav">净值</button><button data-v="dd">回撤</button><button data-v="rel">相对净值</button><button data-v="w" id="wt">权益仓位</button></nav></div><div class="plot" id="plot"></div><div class="row caption"><span id="guide"></span><span>拖动下方滑块缩放区间，双击图表还原全样本</span></div></section>
+<section class="panel" id="signalPanel">
+<div class="heading"><h2>股债性价比与万得全 A</h2><div class="key"><span><i style="background:#007f77"></i>2.0 分位数（左轴）</span><span><i style="background:#c76a45"></i>万得全 A（右轴）</span></div></div>
+<div class="row"><span class="dim" id="signalDates"></span><span id="signalLast"></span></div>
+<div class="plot" id="signals"></div>
+<div class="row caption"><span>左轴为每日收盘后的原始分位数，不随仓位上下限变化。月末调仓采用前一交易日分位数。</span><span>与净值图联动 · 双击恢复全部</span></div>
+</section>
+<div class="lower">
+<section class="panel"><div class="heading"><div><h2>分年度收益</h2><small>点击年份或柱形查看当年净值</small></div><nav id="bars"><button class="active" data-b="ret">收益率</button><button data-b="diff">相对基准</button></nav></div><div id="years" class="yearplot"></div><div class="caption" id="yearnote"></div></section>
+<section class="panel"><div class="heading"><h2>年度明细</h2><span id="wins" class="badge"></span></div><div class="scroll"><table><thead><tr><th>年份</th><th>策略</th><th>基准</th><th>收益差</th></tr></thead><tbody id="rows"></tbody></table></div><div class="caption">收益差为策略收益率减基准收益率，单位为百分点。</div></section>
+</div>
+<details class="panel"><summary>回测口径与数据说明</summary><p id="method"></p><p>每月最后一个 A 股交易日收盘时，使用上一交易日的股债性价比 2.0 分位数配置股票，剩余仓位配置债券。基准每月末恢复固定比例。建仓日免交易费，区间末日只估值。</p><p>区间指标按选中起点收盘净值计算，滚动查看不触发额外调仓。年化收益按原框架以首个收益日至末日的自然日数折算，年化波动率使用 250 个交易日。回撤沿用原框架，从首个收益日开始累计峰值。年度收益按相邻年末净值计算，点击年份保留上年末基日。历史回测不代表未来表现。</p></details>
+</main><script>__ECHARTS__</script><script>
+'use strict';
+const D=__DATA__, dates=D.dates,N=dates.length,end=N-1, $=id=>document.getElementById(id);
+const green='#007f77',blue='#6987b4',red='#c76a45',ink='#17364f',axis='#6c8092',grid='#e6ecf1';
+const line=echarts.init($('plot')),annual=echarts.init($('years'));
+const tail=D.signalTail||[],sd=dates.concat(tail.map(r=>r[0])),sq=(D.scores||[]).concat(tail.map(r=>r[1])),sx=(D.prices||[]).map(r=>r[0]).concat(tail.map(r=>r[2]));
+const signalChart=D.scores?echarts.init($('signals')):null;
+if(!signalChart)$('signalPanel').hidden=true;
+const pointFmt=x=>x.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const day=i=>Date.parse(dates[i]+'T00:00:00Z')/86400000, pct=(x,k=2)=>x==null||!isFinite(x)?'—':(100*x).toFixed(k)+'%',num=(x,k=2)=>x==null||!isFinite(x)?'—':x.toFixed(k),short=x=>Number((x*100).toFixed(7)),label=x=>short(x)+'%';
+let a=0,b=end,view='nav',bar='ret',nav,years,weights,turn,original=true,config,benchName,activeYear=null;
+const defaults={lo:D.lo??0,hi:D.hi??1,bench:D.benchmark??'50'};
+const marks=new Map(D.schedule||[]), yranges=[];
+for(let j=1;j<N;){let t=j,year=+dates[j].slice(0,4);while(j<N&&+dates[j].slice(0,4)===year)j++;yranges.push([year,t-1,j-1])}
+function simulate(c){
+ let h=(c.hi+c.lo)/2,base=c.bench==='center'?h:.5,n=[],w=[],tr=[],v=[1,1],pos=[0,0];
+ for(let i=0;i<N;i++){
+   let q=marks.get(i),trade=[0,0];
+   for(let k=0;k<2;k++){
+     if(i){let stock=pos[k]*D.prices[i][0]/D.prices[i-1][0],bond=(1-pos[k])*D.prices[i][1]/D.prices[i-1][1]; v[k]*=stock+bond;pos[k]=stock/(stock+bond)}
+     if(q!==undefined){let target=k?base:c.lo+(c.hi-c.lo)*q;trade[k]=i?2*Math.abs(target-pos[k]):0;v[k]*=1-D.cost*trade[k];pos[k]=target}
+   }
+   n.push(v.slice());w.push(pos.slice());tr.push(trade)
+ }
+ return {n,w,tr}
+}
+let dirtyMid=false,dirtyCap=false;
+function mapRange(c,orig){
+ dirtyMid=false;dirtyCap=false;
+ config=c;original=orig;
+ if(D.prices){
+  let s=simulate(c);weights=s.w;turn=s.tr;
+  if(orig&&s.n.some((r,i)=>r.some((v,k)=>Math.abs(v-D.nav[i][k])>1e-9)))throw Error('仓位序列与净值不匹配');
+  nav=orig?D.nav:s.n
+ }else nav=D.nav;
+ years=orig?D.annual:yranges.map(([y,l,r])=>[y,...[0,1].map(k=>nav[r][k]/nav[l][k]-1)]);
+ benchName=c.bench==='center'?'基准 · 权益 '+label((c.lo+c.hi)/2):'股债各半基准';
+ $('mid').value=short((c.hi+c.lo)/2);$('cap').value=short(c.hi);$('bench').value=c.bench;
+ $('formula').textContent='权益目标 '+label(c.lo)+' + '+label(c.hi-c.lo)+' × 分位数';
+ $('mode').textContent=orig?'Excel 原始结果':'本地模拟 · 未改 Excel';
+ $('alert').textContent='';
+ $('low').classList.toggle('active',c.lo===0&&c.hi===.2);$('wide').classList.toggle('active',c.lo===0&&c.hi===1);
+ drawAnnual();draw()
+}
+function update(lo,hi,bench){
+ if(!Number.isFinite(lo+hi)||lo< -1e-9||hi>1||lo>hi+1e-9){$('alert').textContent='请检查中枢和上限。下限 = 2 × 中枢 − 上限，需要满足 0% ≤ 下限 ≤ 中枢 ≤ 上限 ≤ 100%。';return}
+ lo=Math.max(0,Math.min(hi,lo));let orig=Math.abs(defaults.lo-lo)<1e-10&&Math.abs(defaults.hi-hi)<1e-10&&defaults.bench===bench;
+ mapRange(orig?defaults:{lo,hi,bench},orig)
+}
+$('mid').oninput=()=>{dirtyMid=true;if(!dirtyCap&&$('mid').value!=='')$('cap').value=Math.min(100,2*$('mid').valueAsNumber)};
+$('cap').oninput=()=>{dirtyCap=true;if(!dirtyMid&&$('cap').value!=='')$('mid').value=$('cap').valueAsNumber/2};
+$('apply').onclick=()=>{let h=$('mid').valueAsNumber/100,u=$('cap').valueAsNumber/100; if(!isFinite(h)&&isFinite(u))h=u/2;if(!isFinite(u)&&isFinite(h))u=Math.min(1,h*2);update(2*h-u,u,$('bench').value)};
+$('wide').onclick=()=>update(0,1,$('bench').value);$('low').onclick=()=>update(0,.2,$('bench').value);
+$('reset').onclick=()=>mapRange(defaults,true);
+for(const id of ['mid','cap'])$(id).onkeydown=e=>{if(e.key==='Enter')$('apply').click()};
+$('bench').onchange=()=>$('apply').click();
+function stats(k){
+ let days=day(b)-day(a+1)+1,ann=Math.pow(nav[b][k]/nav[a][k],365/days)-1,sum=0,sum2=0,peak=0,dd=0,t=0,m=b-a;
+ for(let i=a+1;i<=b;i++){let x=nav[i][k],r=x/nav[i-1][k]-1;sum+=r;sum2+=r*r;peak=Math.max(peak,x);dd=Math.min(dd,x/peak-1);if(turn)t+=turn[i][k]}
+ let vol=m>1?Math.sqrt(Math.max(0,(sum2-sum*sum/m)/(m-1))*250):null;
+ return [ann,vol,vol?ann/vol:null,dd,dd?ann/-dd:null,turn?t*365/days:null]
+}
+function summary(){
+ let s=[0,1].map(k=>original&&a===0&&b===end?D.stats.map(row=>row[k]):stats(k));
+ let metrics=[['区间收益',k=>pct(nav[b][k]/nav[a][k]-1)],['年化收益',k=>pct(s[k][0])],['年化波动率',k=>pct(s[k][1])],['最大回撤',k=>pct(s[k][3])],['收益风险比',k=>num(s[k][2])],['年均双边换手',k=>num(s[k][5])]];
+ $('metrics').innerHTML=metrics.map(([n,fn])=>'<div class="metric"><span>'+n+'</span><strong>'+fn(0)+'</strong><small>基准　'+fn(1)+'</small></div>').join('');
+ $('from').value=dates[a];$('to').value=dates[b];$('period').textContent=(b-a+1).toLocaleString()+' 个交易日';
+ document.querySelectorAll('#quick button').forEach(t=>t.classList.toggle('active',b===end&&a===begin(+t.dataset.n)));
+ activeYear=yranges.find(z=>z[1]===a&&z[2]===b)?.[0]??null;
+ document.querySelectorAll('#rows tr').forEach(t=>t.classList.toggle('sel',+t.dataset.y===activeYear));
+}
+const tip={trigger:'axis',confine:true,backgroundColor:'#fff',textStyle:{color:ink,fontSize:13},borderColor:'#dbe6ed',extraCssText:'box-shadow:0 5px 18px #14334c17;border-radius:8px;'};
+const yBase={type:'value',splitNumber:5,axisLabel:{color:axis},splitLine:{lineStyle:{color:grid}}};
+function begin(n){if(!n)return 0;let d=new Date(dates[end]);d.setUTCFullYear(d.getUTCFullYear()-n);return Math.max(0,upper(d.toISOString().slice(0,10)))}
+function upper(s){let i=end;while(i>0&&dates[i]>s)i--;return i}
+function change(l,r){
+ clearTimeout(timer);
+ if(!isFinite(l+r)||l<0||r>end||l>=r){$('from').value=dates[a];$('to').value=dates[b];$('period').textContent='请至少选择两个交易日';return}
+ a=l;b=r;draw()
+}
+function showYear(i){if(yranges[i])change(yranges[i][1],yranges[i][2])}
+function draw(){
+ summary();
+ const isDD=view==='dd',isW=view==='w',isRel=view==='rel',small=innerWidth<700;
+ const names=isRel?['策略 ÷ 基准']:['改进股债性价比 2.0',benchName];
+ $('key').innerHTML=names.map((n,i)=>'<span><i style="background:'+[green,blue][i]+'"></i>'+n+'</span>').join('');
+ $('guide').textContent=({nav:'按所选起点归一为 1.0000',dd:'按所选区间内的历史高点计算回撤',rel:'两组合净值分别归一后相除，超过 1 表示策略领先',w:'展示每日收盘后实际权益仓位，含月内漂移'})[view];
+ const data=names.map((n,k)=>{
+   let peak=0;return nav.map((row,i)=>{
+    if(isW)return weights[i][k]*100;
+    let val=row[k]/nav[a][k];
+    if(isRel)return val*nav[a][1]/row[1];
+    if(isDD){if(i<=a)return 0;peak=Math.max(peak,val);return (val/peak-1)*100}
+    return val
+   })
+ });
+ const vals=data.flatMap(arr=>arr.slice(a,b+1)),mn=Math.min(...vals),mx=Math.max(...vals),pad=Math.max((mx-mn)*.1,.001);
+ const opts={animation:false,color:[green,blue],grid:{left:small?50:62,right:small?18:26,top:16,bottom:82},tooltip:{...tip,axisPointer:{type:'line',lineStyle:{color:'#879db1',type:'dashed'}},formatter:p=>{
+ let i=p[0].dataIndex;
+ return '<b>'+dates[i]+'</b>'+p.map(x=>'<br>'+x.marker+x.seriesName+'　<b>'+(isW||isDD?num(x.value)+'%':num(x.value,4))+'</b>').join('')+(weights&&!isW?'<br>策略权益仓位　'+pct(weights[i][0]):'')+(marks.has(i)?'<br>本次调仓所用分位　'+pct(marks.get(i),1):'')}},
+ xAxis:{type:'category',data:dates,boundaryGap:false,axisLine:{lineStyle:{color:'#cbd7e0'}},axisTick:{show:false},axisLabel:{color:axis,hideOverlap:true,interval:Math.max(0,Math.ceil((b-a+1)/(small?4:10))-1),formatter:s=>b-a>100?s.slice(0,7):s.slice(5)}},
+ yAxis:{...yBase,min:isW?0:isDD?Math.floor(mn-pad):Math.max(0,+(mn-pad).toFixed(3)),max:isW?Math.min(100,Math.ceil((mx+.01)/5)*5):isDD?0:+(mx+pad).toFixed(3),axisLabel:{color:axis,formatter:x=>isW||isDD?+x.toFixed(2)+'%':x.toFixed(mx-mn<.1?3:2)}},
+ dataZoom:[{type:'slider',xAxisIndex:0,startValue:a,endValue:b,minValueSpan:1,height:30,handleSize:'125%',bottom:9,borderColor:'#cedbe4',fillerColor:'rgba(0,127,119,.12)',handleStyle:{color:green,borderColor:green},moveHandleStyle:{color:'#83bbb7'},showDetail:!small,brushSelect:true,realtime:true,selectedDataBackground:{lineStyle:{color:green},areaStyle:{color:'#b7ddd9'}}},{type:'inside',xAxisIndex:0,startValue:a,endValue:b,minValueSpan:1,zoomOnMouseWheel:'ctrl',moveOnMouseMove:true}],
+ series:names.map((n,k)=>({type:'line',name:n,data:data[k],showSymbol:false,smooth:false,z:4-k,lineStyle:{width:k?1.65:2.1},areaStyle:k?undefined:{color:new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'#0a988320'},{offset:1,color:'#0a988301'}])},emphasis:{disabled:true}}))};
+ line.setOption(opts,{notMerge:true,silent:true});
+ if(signalChart){
+   const last=b===end?sd.length-1:b;
+   $('signalDates').textContent=sd[a]+' 至 '+sd[last]+(last>b?'　·　净值截至 '+dates[b]:'');
+   $('signalLast').innerHTML='区间末　<b style="color:'+green+'">'+pct(sq[last],1)+'</b>　<span style="color:'+red+'">'+pointFmt(sx[last])+' 点</span>';
+   const close=sx,range=close.slice(a,last+1),lo=Math.min(...range),hi=Math.max(...range);
+   const step=Math.pow(10,Math.floor(Math.log10(Math.max(hi-lo,1)/4)));
+   const margin=Math.max(step,(hi-lo)*.08);
+   signalChart.setOption({animation:false,grid:{left:small?45:62,right:small?62:78,top:23,bottom:82},
+     xAxis:{...opts.xAxis,data:sd},dataZoom:opts.dataZoom.map(z=>({...z,endValue:last})),
+     yAxis:[{...yBase,min:0,max:100,interval:20,axisLabel:{color:green,formatter:'{value}%'}},
+       {...yBase,position:'right',min:Math.max(0,Math.floor((lo-margin)/step)*step),max:Math.ceil((hi+margin)/step)*step,
+        splitLine:{show:false},axisLabel:{color:red,formatter:v=>v.toLocaleString('zh-CN',{maximumFractionDigits:2})}}],
+     tooltip:{...tip,formatter:p=>{const i=p[0].dataIndex;return '<b>'+sd[i]+'</b><br>'+p[0].marker+'2.0 分位数　<b>'+pct(sq[i],1)+'</b><br>'+p[1].marker+'万得全 A　<b>'+pointFmt(close[i])+' 点</b>'}},
+     series:[{type:'line',name:'2.0 分位数',data:sq.map(q=>100*q),showSymbol:false,color:green,lineStyle:{width:1.65},markLine:{symbol:'none',silent:true,label:{show:false},lineStyle:{color:'#95aabd',type:'dashed'},data:[{yAxis:50}]}},
+        {type:'line',name:'万得全 A',yAxisIndex:1,data:close,showSymbol:false,color:red,lineStyle:{width:1.8}}]
+   },{notMerge:true,silent:true})
+ }
+}
+let timer,dragging=false;
+for(const chart of [line,signalChart].filter(Boolean))chart.getZr().on('mousedown',()=>{dragging=true;clearTimeout(timer)});
+window.addEventListener('mouseup',()=>{if(dragging){dragging=false;clearTimeout(timer);timer=setTimeout(draw,50)}});
+
+for(const chart of [line,signalChart].filter(Boolean)){
+ chart.on('datazoom',()=>{let z=chart.getOption().dataZoom[0];let n=chart===signalChart?sd.length-1:end;let l=Math.min(end-1,Math.round(z.start/100*n)),r=Math.min(end,Math.round(z.end/100*n));if(l>=r)return;a=l;b=r;summary();clearTimeout(timer);if(!dragging)timer=setTimeout(draw,125)});
+ chart.getZr().on('dblclick',()=>change(0,end));
+}
+for(const id of ['from','to']){let el=$(id);el.min=dates[0];el.max=dates[end];el.onchange=()=>{if(!el.value)return;let l=dates.findIndex(s=>s>=$('from').value);change(l,upper($('to').value))}}
+document.querySelectorAll('#quick button').forEach(t=>t.onclick=()=>change(begin(+t.dataset.n),end));
+function bindTabs(id,key,fn){let list=document.querySelectorAll('#'+id+' button');list.forEach(t=>t.onclick=()=>{list.forEach(u=>u.classList.toggle('active',u===t));fn(t.dataset[key])})}
+bindTabs('views','v',v=>{view=v;draw()});bindTabs('bars','b',v=>{bar=v;drawAnnual()});
+function drawAnnual(){
+ let diff=bar==='diff',cats=years.map(r=>String(r[0])),edge=years.length-1;
+ let series=diff?[{name:'收益差',type:'bar',data:years.map(([,v,w])=>({value:100*(v-w),itemStyle:{color:v>=w?green:red}})),barMaxWidth:32}]:
+ ['策略',benchName].map((name,k)=>({name,type:'bar',data:years.map(r=>r[k+1]*100),barMaxWidth:25,barGap:'20%'}));
+ annual.setOption({animation:false,color:[green,blue],grid:{top:38,bottom:40,left:49,right:6},legend:{top:0,left:0,itemWidth:12,itemHeight:8,textStyle:{color:ink}},
+ tooltip:{...tip,axisPointer:{type:'shadow'},formatter:p=>{let [yr,x,y]=years[p[0].dataIndex];return '<b>'+yr+' 年</b><br>策略　'+pct(x)+'<br>基准　'+pct(y)+'<br>收益差　'+num(100*(x-y))+' 个百分点'}},
+ xAxis:{type:'category',data:cats,triggerEvent:true,axisTick:{show:false},axisLine:{onZero:false,lineStyle:{color:'#cedbe4'}},axisLabel:{interval:0,rotate:$('years').clientWidth<520?45:0,fontSize:11,color:axis}},yAxis:{...yBase,axisLabel:{color:axis,formatter:v=>+v.toFixed(2)+(diff?'':'%')}},series},{notMerge:true});
+ $('rows').innerHTML=years.map(([y,x,z],i)=>'<tr tabindex="0" data-y="'+y+'" class="'+(y===activeYear?'sel':'')+'"><td>'+y+(i===edge?'*':'')+'</td><td><b>'+pct(x)+'</b></td><td>'+pct(z)+'</td><td class="'+(x>=z?'pos':'neg')+'">'+(x>z?'+':'')+num((x-z)*100)+'</td></tr>').join('');
+ document.querySelectorAll('#rows tr').forEach((t,i)=>{t.onclick=()=>showYear(i);t.onkeydown=e=>{if(e.key==='Enter')showYear(i)}});
+ $('wins').textContent=years.filter(([,x,y])=>x>y).length+' / '+years.length+' 个年度区间领先';
+ $('yearnote').textContent='全样本分年展示，首尾按实际区间计算。* 末期截至 '+dates[end]+'。';
+}
+annual.on('click',e=>{if(e.componentType==='xAxis')showYear(years.findIndex(r=>r[0]===+e.value));else if(e.componentType==='series')showYear(e.dataIndex)});
+$('span').textContent=dates[0]+'  至  '+dates[end];
+$('method').textContent='来源为股债性价比2.0回测结果.xlsx 的净值、全样本业绩表现及分年度收益。'+(D.prices?'模拟情景使用同次回测的股债点位和调仓信号，按双边换手 × '+pct(D.cost,3)+' 扣费，仅在当前浏览器内计算。':'');
+if(!D.prices){$('settings').hidden=true;$('wt').hidden=true}
+if(D.mcpUpdate)$('method').textContent+=' 工作簿独立复算截至 '+D.workbookEnd+'，之后采用 XYQuant MCP 发布的 2.0 分位数及股债指数点位。净值按股债数据共同截止日计算。';
+mapRange(defaults,true);
+window.addEventListener('resize',()=>{line.resize();signalChart?.resize();annual.resize();draw();drawAnnual()});
+</script><!-- __NOTICE__ --></body></html>

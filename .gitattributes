@@ -22,3 +22,4 @@ plugins/xyquant/shared/quant_lab/matching.py -text whitespace=cr-at-eol
 plugins/xyquant/skills/factor-research/** -text whitespace=cr-at-eol
 plugins/xyquant/skills/cn-asset-esg-practice-policy-design/** -text whitespace=cr-at-eol
 plugins/xyquant/skills/dividend-defense/** -text whitespace=cr-at-eol
+plugins/xyquant/skills/adjusted-drp-skill/** -text whitespace=cr-at-eol
