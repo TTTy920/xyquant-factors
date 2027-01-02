@@ -1,0 +1,30 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>红利抗跌 · 月末观察</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1240px;background:#f4f5f1;color:#153a39;font:15px/1.6 "Microsoft YaHei",sans-serif;padding:3vw}header,nav,.row,.line{display:flex;align-items:center;justify-content:space-between;gap:12px}header,nav{flex-wrap:wrap}small,footer{color:#586e6d}h1{font-size:27px;margin:5px 0 12px}h2{font-size:20px;margin:4px 0 15px}input,select,button{font:inherit;padding:7px 10px;border:1px solid #b8c9c2;background:white;color:inherit;border-radius:5px}nav{border-block:1px solid #ccd9d2;padding:14px 0;margin:15px 0}main{display:grid;grid-template-columns:1fr 1fr;gap:20px}section{background:white;padding:22px;min-width:0;border-radius:9px}#list{max-height:535px;overflow:auto}button{cursor:pointer}.row{border:0;border-radius:0;border-bottom:1px solid #edf0ed;width:100%;text-align:left;padding:8px 4px;font-size:14px}.row:hover,.active{background:#dcf1eb}.row span:first-child{flex:1}.row span:nth-child(2){width:64px;text-align:right}.row span:last-child{width:91px;text-align:right;overflow:hidden;white-space:nowrap}.line{font-size:14px;margin:14px 0;display:grid;grid-template-columns:37% 1fr 44px}.line span{overflow-wrap:anywhere}.line b{text-align:right}i{background:#edf1ef;position:relative;height:12px}i:after{content:"";position:absolute;left:50%;height:100%;border-left:1px dashed #8a9998}em{display:block;height:100%;background:#008776}footer{margin-top:20px;font-size:13px}pre{white-space:pre-wrap;overflow-wrap:anywhere}#meta{overflow-wrap:anywhere}@media(max-width:780px){main{grid-template-columns:1fr}#list{max-height:250px}section{padding:14px}h1{font-size:22px}}
+</style>
+<header><div><small>红利抗跌　 /　 月末目标组合</small><h1 id="title"></h1><small id="src"></small></div><select aria-label="信号日" id="day"></select></header>
+<nav><strong id="stats"></strong><div><select id="scope" aria-label="范围"><option>全部股票</option><option>仅入选</option></select> <input id="q" placeholder="搜索代码或简称" size="16"></div></nav>
+<main><section><h2>个股排名</h2><div class="row"><span>名次　股票</span><span>综合分</span><span>权重 / 状态</span></div><div id="list"></div><button id="more">查看更多</button></section>
+<section><h2 id="stock"></h2><div id="meta"></div><div id="bars"></div><small>方向调整后，越高越有利。箭头标示原值偏好，虚线为截面中位，金色表示低于中位。综合分由正态分数加权得到。</small></section></main>
+<footer>月末目标仅反映输入截面，未模拟实际成交或费用。排名按初筛后有效股票计算，分项分数与全体在市有价股票比较。<details><summary>查看本次规则</summary><pre id="rules"></pre></details></footer>
+<script>
+const [cfg,data,file]=/*DATA*/, $=id=>document.getElementById(id);
+const labels={'经济关联度_月末':'经济关联度','稳定性指标_NetProfit_TTM_YoY':'增长率波动','稳定性指标_ROE_TTM':'ROE 波动','稳定性指标_BP_LR_倒数':'市净率波动','生命周期_调整_月末':'生命周期','RealizedVolatility_60D':'60日波动率','历史分位数_EP_TTM_480':'盈利收益率分位','历史分位数_Turnover_20D_Avg_480':'换手率分位','贝塔_240':'240日贝塔'};
+function node(t,v){let n=document.createElement(t);n.textContent=v;return n}
+$('title').textContent=cfg.名称;$('src').textContent=file+'　·　'+cfg.换仓+'　·　'+cfg.加权+'加权';$('rules').textContent=JSON.stringify(cfg,null,2);
+Object.keys(data).reverse().forEach(d=>$('day').add(new Option(d,d)));
+function show(r,btn){
+ document.querySelectorAll('.active').forEach(x=>x.classList.remove('active'));$('bars').replaceChildren();
+ $('stock').textContent=r?r[1]+' '+r[0]:'无匹配股票';$('meta').textContent='';if(!r)return;
+ btn.classList.add('active');$('meta').textContent=r[2]+'　综合分 '+(r[4]?.toFixed(4)??'—')+'　'+(r[5]?'权重 '+(100*r[5]).toFixed(2)+'%':'');
+ Object.keys(cfg.评分).forEach((k,j)=>{let v=r[j+6],line=node('div',''),track=node('i',''),bar=node('em','');line.className='line';bar.style.width=(v||0)+'%';if(v<50)bar.style.background='#bf883a';track.append(bar);line.append(node('span',(labels[k]||k)+(cfg.评分[k]>0?' ↑':' ↓')),track,node('b',v?.toFixed(1)??'—'));$('bars').append(line)})
+}
+let limit=80;
+function draw(){
+ let [n,b,m,all,absent=[]]=data[$('day').value],q=$('q').value.trim().toLowerCase(),a=all.filter(r=>($('scope').selectedIndex===0||r[5])&&(r[0]+r[1]).toLowerCase().includes(q));
+ $('stats').textContent='可选 '+n+'　初筛 '+b+'　有效 '+m+'　入选 '+Math.min(m,cfg.持股数)+(m<cfg.持股数?'（不足）':'')+ (absent.length?'　无数据 '+absent.join('、'):'');$('list').replaceChildren();
+ a.slice(0,limit).forEach(r=>{let btn=node('button','');btn.className='row';btn.append(node('span',(r[3]??'—')+'　'+r[0]+' '+r[1]),node('span',r[4]?.toFixed(3)??'—'),node('span',r[5]?(100*r[5]).toFixed(2)+'%':r[2]));btn.onclick=()=>show(r,btn);$('list').append(btn)});
+ $('more').hidden=a.length<=limit;show(a[0],$('list').firstChild)
+}
+$('more').onclick=()=>{limit+=100;draw()};['day','scope','q'].forEach(k=>$(k).oninput=()=>{limit=80;$('list').scrollTop=0;draw()});draw()
+</script></html>

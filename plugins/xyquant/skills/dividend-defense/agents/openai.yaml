@@ -1,0 +1,4 @@
+interface:
+  display_name: "红利抗跌skill"
+  short_description: "离线查看个股多维评分，按抗跌策略或自定义规则构建红利增强组合"
+  default_prompt: "使用 $dividend-defense 查看缓存最新月的抗跌组合和个股分数，生成离线看板。"

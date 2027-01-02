@@ -1,0 +1,22 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>红利抗跌skill · 规则编辑器</title>
+<style>body{max-width:960px;margin:36px auto;padding:0 2%;font:15px/1.6 "Microsoft YaHei",sans-serif;background:#f4f5f1;color:#153a39}header,footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center}input,button,select{font:inherit;padding:6px;border:1px solid #b5c8c0;border-radius:5px}input{width:88px}button{cursor:pointer;color:white;background:#14665c;padding:8px 14px}table{width:100%;background:white;border-collapse:collapse;margin:16px 0}th,td{padding:7px;border-bottom:1px solid #e5ece8;text-align:left}th,footer{position:sticky;background:#dfebe4;top:0}footer{bottom:0;padding:14px}small{display:block;color:#536c67}#msg{color:#863a17}section{overflow:auto}h1{font-size:26px}</style>
+<header><h1>红利抗跌　/　组合规则</h1><div><button id="def">恢复抗跌</button> <button id="div">红利增强示例</button></div></header>
+<p>填写系数即可选择指标。正数偏好高值，负数偏好低值，留空不评分。各筛选条件同时生效，股息率下限 0.03 表示 3%。</p>
+<form id="form"><header><label>换仓 <select id="freq"><option>月度</option><option>季度</option></select></label><label>持股数 <input type="number" min="1" required id="n"></label><label>上市超过 <input type="number" min="0" required id="age"> 天</label><label>加权 <select id="mode"><option>等权</option><option>特异性</option><option>股息率</option></select></label></header>
+<section><table><thead><tr><th>指标</th><th>评分系数</th><th>前百分比</th><th>原值下限</th><th>原值上限</th></tr></thead><tbody id="t"></tbody></table></section>
+<footer><div><span id="msg"></span><small>下载后把 JSON 交给技能，或用 --rules 指定文件运行。</small></div><button>下载我的规则</button></footer></form>
+<script>
+const $=id=>document.getElementById(id),presets=[{"名称": "抗跌 · F_10 原维护规则", "换仓": "月度", "持股数": 30, "上市超过": 180, "评分": {"经济关联度_月末": -0.05, "稳定性指标_NetProfit_TTM_YoY": -0.05, "稳定性指标_ROE_TTM": -0.1, "稳定性指标_BP_LR_倒数": -0.05, "生命周期_调整_月末": 0.05, "股息率": 0.2, "历史分位数_EP_TTM_480": 0.1, "RealizedVolatility_60D": -0.2, "历史分位数_Turnover_20D_Avg_480": -0.1, "贝塔_240": -0.1}, "加权": "特异性"}, {"名称": "红利增强 · 低波动、盈利周期与股息稳定性", "换仓": "月度", "持股数": 30, "上市超过": 180, "前百分比": {"股息率": 30}, "评分": {"RealizedVolatility_60D": -1, "盈利周期": 1, "股息率波动": -1}, "加权": "等权"}],labels=['评分','前百分比','下限','上限'];
+const keys=[...new Set([...Object.keys(presets[0].评分),'盈利周期','股息率波动','库存周期','现金流周期','估值周期','三期平均股息率','CurrentRatio_LR','LTDebt2Equity_LR','CurDebt_LR_Gr','Revenue_SQ_YoY','NetProfit_SQ_YoY','NetProfit_SQ_Acc','ROE_TTM_YoY','InventoryTurnover','ReceivablesTurnover'])];
+const names=['经济关联度','增长率波动','ROE 波动','市净率波动','生命周期','股息率','盈利收益率分位','60日波动率','换手率分位','240日贝塔','盈利周期','股息率波动','库存周期','现金流周期','估值周期 · 至2026年5月','三期平均股息率 · 至2026年5月','流动比率','长期债务权益比','流动负债增长','单季营收同比','单季净利同比','单季净利加速度','ROE 同比','存货周转率','应收账款周转率'];
+function init(i){
+ const p=presets[i];$('freq').value=p.换仓;$('mode').value=p.加权;$('n').value=p.持股数;$('age').value=p.上市超过;$('t').replaceChildren();
+ keys.forEach((k,j)=>{let row=$('t').insertRow();row.insertCell().innerHTML=names[j]+'<small>'+k+'</small>';
+ labels.forEach((s,l)=>{let a=document.createElement('input');a.type='number';a.step='any';a.value=p[s]?.[k]??'';a.setAttribute('aria-label',names[j]+s);if(l===1){a.min=.000001;a.max=100}row.insertCell().append(a)})})
+}
+$('def').onclick=()=>init(0);$('div').onclick=()=>init(1);init(0);
+$('form').onsubmit=e=>{e.preventDefault();let c={名称:'自定义红利抗跌组合',换仓:$('freq').value,持股数:+$('n').value,上市超过:+$('age').value,加权:$('mode').value,评分:{}};
+ keys.forEach((k,j)=>labels.forEach((s,l)=>{let v=$('t').rows[j].cells[l+1].firstChild.value;if(v!==''&&(l||+v!==0))(c[s]??={})[k]=+v}));
+ if(!Object.keys(c.评分).length){$('msg').textContent='至少设置一个非零评分系数';return}
+ let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(c,null,2)],{type:'application/json'}));a.download='我的组合.json';a.click();$('msg').textContent='已生成规则文件';setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+</script></html>

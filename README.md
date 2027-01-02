@@ -54,6 +54,8 @@ OAuth 连接通过客户端原生入口授权和管理；个人空间用于账�
 
 [Barra 本地查询](plugins/xyquant/skills/portfolio-attribution/references/barra-data.md)支持独立查看个股风格暴露、估算日周月因子收益率。通过 `query_stock_data` 获取所需基础数据，无需上传或选择持仓。
 
+[红利抗跌](plugins/xyquant/skills/dividend-defense/SKILL.md) 通过 `query_strategy_research(dataset="dividend_defense")` 按月获取授权的因子截面，评分和目标组合在本地生成。数据独立于网站的红利增强抗跌策略。
+
 [离线盈利评分](plugins/xyquant/skills/earnings-score-offline/SKILL.md) 使用 `earnings-score-offline`，通过 `query_strategy_research(dataset="earnings_score")` 核对快照版本，按需下载四个文件。在本地查询和比较五维盈利评分、分析持仓或模拟利润变化，持仓和情景参数留在本地。
 
 [个股研究与持仓诊断](plugins/xyquant/skills/stock-research/SKILL.md)使用 `stock-research`，接替原有的个股持有诊断入口。`profile` 提供个股画像、申万一级同行比较和融资余额，`diagnosis` 查看四因子判断、四个预置策略的两期持仓变化和可核实的公告新闻。`full` 同时输出两部分，分别展示。还可用已保存的选股结果及其摘要追溯候选股和边界同分股的原榜排名与分项贡献。
